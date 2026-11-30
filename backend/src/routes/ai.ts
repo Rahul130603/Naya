@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { z } from 'zod';
+import { z } from 'zod/v3';
 import { prisma } from '../config/prisma';
 import { env } from '../config/env';
 import { asyncHandler, validate } from '../utils/http';
