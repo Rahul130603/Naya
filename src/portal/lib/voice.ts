@@ -169,9 +169,17 @@ export function speakFemaleVoice(
 
   function trySpeak() {
     if (finished) return;
-    const voice = pickVoice();
+    const voices = synth.getVoices();
     // Some browsers populate the voice list asynchronously; wait for voiceschanged.
-    if (!voice && synth && synth.getVoices().length === 0) return;
+    if (!voices.length) return;
+    if (
+      locale === 'ta' &&
+      !voices.some((voice) => voice.lang.toLowerCase().split(/[-_]/)[0] === 'ta')
+    ) {
+      finish(new Error('No Tamil browser voice available'));
+      return;
+    }
+    const voice = pickVoice();
     cleanup();
     speakLines(voice);
   }
@@ -181,10 +189,14 @@ export function speakFemaleVoice(
   } else {
     synth.cancel();
     synth.addEventListener('voiceschanged', trySpeak);
-    // If the device exposes no voices at all, speak with the browser default voice.
+    // If the device exposes no voices at all, fall back for Tamil or use browser default for English.
     voiceTimer = window.setTimeout(() => {
       if (finished) return;
       cleanup();
+      if (locale === 'ta') {
+        finish(new Error('No Tamil browser voice available'));
+        return;
+      }
       speakLines(null);
     }, 1800);
     trySpeak();

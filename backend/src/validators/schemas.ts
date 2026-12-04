@@ -133,7 +133,15 @@ export const aiChatSchema = z.object({
   message: z.string().trim().min(1, 'Please write a message.').max(2000),
   conversationId: z.string().max(100).nullable().optional(),
   language: z.enum(['en', 'ta', 'tanglish']).default('en'),
+  mode: z.enum(['Naya Care', 'Clinical Reason', 'Relationship Guide']).default('Naya Care'),
+  focus: z.enum(['chat', 'specialist']).default('chat'),
   consent: z.boolean().default(false),
+});
+
+export const aiFeedbackSchema = z.object({
+  conversationId: z.string().max(100).nullable().optional(),
+  messageId: z.string().trim().min(1).max(120),
+  rating: z.enum(['up', 'down']),
 });
 
 export const bookingRequestSchema = z.object({

@@ -2,12 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   EMAIL_ALREADY_USED_MESSAGE,
+  GENERIC_LOGIN_ERROR,
   HELLO_EMAIL,
   checkEmailAvailability,
   dispatchWelcomeEmail,
-  findPatientByEmail,
   getDoctorProfileOverride,
   loginDoctorAccount,
+  loginPatientAccount,
+  loginPortalAccount,
   registerPatient,
   rollbackLocalRegistration,
   syncPatientToServer,
@@ -205,6 +207,31 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
     }
   };
 
+  const completeLogin = (userObj, redirectTo) => {
+    if (onLoginSuccess) onLoginSuccess(userObj);
+    setLoginSuccessMessage(`Signed in securely as ${userObj.name}! Redirecting...`);
+    setTimeout(() => navigate(redirectTo), 900);
+  };
+
+  // Explicit demo sign-in (never triggered by entering invalid credentials)
+  const handleDemoLogin = () => {
+    setEmailError('');
+    setIsLoading(true);
+    setTimeout(() => {
+      setIsLoading(false);
+      const demoEmail = currentConfig.demoUser.email;
+      const override = selectedRole === 'doctor'
+        ? getDoctorProfileOverride(demoEmail, currentConfig.demoUser.name)
+        : null;
+      const userObj = {
+        ...currentConfig.demoUser,
+        ...(override || {}),
+        email: demoEmail,
+      };
+      completeLogin(userObj, currentConfig.redirectPath);
+    }, 400);
+  };
+
   // Handle Email & Password Login
   const handleEmailLogin = async (e) => {
     e?.preventDefault();
@@ -219,81 +246,68 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
       return;
     }
 
+    setIsLoading(true);
+
     if (selectedRole === 'patient') {
-      const registeredPatient = findPatientByEmail(email);
-      if (registeredPatient) {
-        if (registeredPatient.password !== password) {
-          setEmailError('Incorrect password for this registered email.');
-          return;
-        }
-        setIsLoading(true);
-        setTimeout(() => {
-          setIsLoading(false);
-          if (onLoginSuccess) onLoginSuccess(registeredPatient);
-          setLoginSuccessMessage(`Signed in securely as ${registeredPatient.name}! Redirecting...`);
-          setTimeout(() => navigate('/patient-dashboard'), 900);
-        }, 500);
+      const result = await loginPatientAccount(email, password);
+      setIsLoading(false);
+      if (result.status === 'ok' && result.user) {
+        completeLogin(result.user, '/patient-dashboard');
         return;
       }
+      setEmailError(result.message || GENERIC_LOGIN_ERROR);
+      return;
     }
 
     if (selectedRole === 'doctor') {
-      setIsLoading(true);
       const result = await loginDoctorAccount(email, password);
+      setIsLoading(false);
       if (result.status === 'ok' && result.account) {
         const account = result.account;
-        setTimeout(() => {
-          setIsLoading(false);
-          const userObj = {
-            name: account.name,
-            email: account.email,
-            regNo: account.regNo,
-            council: account.council,
-            specialty: account.specialty,
-            qualifications: account.qualifications,
-            experience: account.experience,
-            languages: account.languages,
-            role: 'doctor',
-            id: account.id,
-            city: account.city,
-            clinic: account.clinicName || account.clinic || 'Nayacura Partner Clinic',
-            phone: account.phone || '',
-            about: account.about || '',
-            videoFee: account.videoFee,
-            photoUrl: account.photoUrl || '',
-          };
-          if (onLoginSuccess) onLoginSuccess(userObj);
-          setLoginSuccessMessage(`Signed in as ${userObj.name}! Redirecting...`);
-          setTimeout(() => navigate('/doctor-dashboard'), 1000);
-        }, 400);
+        const userObj = {
+          name: account.name,
+          email: account.email,
+          regNo: account.regNo,
+          council: account.council,
+          specialty: account.specialty,
+          qualifications: account.qualifications,
+          experience: account.experience,
+          languages: account.languages,
+          role: 'doctor',
+          id: account.id,
+          city: account.city,
+          clinic: account.clinicName || account.clinic || 'Nayacura Partner Clinic',
+          phone: account.phone || '',
+          about: account.about || '',
+          videoFee: account.videoFee,
+          photoUrl: account.photoUrl || '',
+        };
+        completeLogin(userObj, '/doctor-dashboard');
         return;
       }
-      setIsLoading(false);
-      if (result.status === 'invalid_password' || result.status === 'pending' || result.status === 'rejected') {
-        setEmailError(result.message);
-        return;
-      }
+      setEmailError(result.message || GENERIC_LOGIN_ERROR);
+      return;
     }
 
-    setIsLoading(true);
-    setTimeout(() => {
-      setIsLoading(false);
-      const demoEmail = email || currentConfig.demoUser.email;
-      const override = selectedRole === 'doctor'
-        ? getDoctorProfileOverride(demoEmail, currentConfig.demoUser.name)
-        : null;
-      const userObj = {
-        ...currentConfig.demoUser,
-        ...(override || {}),
-        email: demoEmail,
-      };
-
-      if (onLoginSuccess) onLoginSuccess(userObj);
-      setLoginSuccessMessage(`Signed in securely as ${userObj.name}! Redirecting...`);
-      setTimeout(() => {
-        navigate(currentConfig.redirectPath);
-      }, 1000);
-    }, 700);
+    const adminResult = await loginPortalAccount({
+      email,
+      password,
+      role: 'ADMIN',
+      skipMfa: true,
+    });
+    setIsLoading(false);
+    if (adminResult.status === 'ok' && adminResult.user) {
+      completeLogin(
+        {
+          ...adminResult.user,
+          role: 'admin',
+          accessLevel: 'SuperAdmin',
+        },
+        '/admin-dashboard',
+      );
+      return;
+    }
+    setEmailError(adminResult.message || GENERIC_LOGIN_ERROR);
   };
 
   return (
@@ -625,8 +639,8 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
                           </button>
                         </div>
                         {emailError && (
-                          <p className="mt-1.5 text-xs font-bold text-red-600 flex items-center gap-1">
-                            <AlertCircle className="h-3.5 w-3.5" /> {emailError}
+                          <p role="alert" className="mt-1.5 text-xs font-bold text-red-600 flex items-center gap-1">
+                            <AlertCircle className="h-3.5 w-3.5 shrink-0" /> {emailError}
                           </p>
                         )}
                       </div>
@@ -644,6 +658,16 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
                             <ArrowRight className="h-4 w-4 text-emerald-400" />
                           </>
                         )}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={isLoading}
+                        onClick={handleDemoLogin}
+                        className="w-full inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-5 py-2.5 text-xs font-bold text-[#0B3B82] transition disabled:opacity-50"
+                      >
+                        <Sparkles className="h-3.5 w-3.5 text-[#16A34A]" />
+                        <span>{currentConfig.demoTitle} (Demo Preview)</span>
                       </button>
 
                       {selectedRole === 'doctor' && (

@@ -1,7 +1,18 @@
 import { Router } from 'express';
+import { performance } from 'node:perf_hooks';
 import { z } from 'zod/v3';
 import { prisma } from '../config/prisma';
+import { authLimiter, formLimiter } from '../middleware/rateLimit';
+import {
+  ensureMinimumDuration,
+  hashPassword,
+  isPasswordHash,
+  timingSafeTextEqual,
+  verifyPasswordConstantTime,
+} from '../services/passwords';
 import { asyncHandler, validate } from '../utils/http';
+
+const GENERIC_LOGIN_ERROR = 'Email or password is incorrect.';
 
 /**
  * Shared clinician application and approved profile registry backed by
@@ -169,6 +180,28 @@ function parseJson<T>(raw: string): T | null {
   }
 }
 
+/**
+ * Verifies a clinician registry password against either a modern Argon2id/bcrypt
+ * hash or a legacy plaintext credential while keeping timing uniform.
+ */
+async function verifyRegistrySecret(
+  password: string,
+  account: Record<string, unknown> | null,
+): Promise<{ valid: boolean; needsUpgrade: boolean }> {
+  if (account && isPasswordHash(account.passwordHash)) {
+    const valid = await verifyPasswordConstantTime(password, account.passwordHash);
+    return { valid, needsUpgrade: false };
+  }
+  // Run dummy Argon2id work before constant-time legacy comparison so response
+  // timing matches hashed accounts and never leaks whether an email exists.
+  await verifyPasswordConstantTime(password, null);
+  if (account && typeof account.password === 'string' && account.password.length > 0) {
+    const valid = timingSafeTextEqual(account.password, password);
+    return { valid, needsUpgrade: valid };
+  }
+  return { valid: false, needsUpgrade: false };
+}
+
 function toPublicDoctor(account: Record<string, unknown>) {
   return {
     id: account.id,
@@ -240,6 +273,7 @@ doctorRegistryRouter.get(
 
 doctorRegistryRouter.get(
   '/registry/check-email',
+  formLimiter,
   asyncHandler(async (req, res) => {
     const email = normalizeRegistryEmail(String(req.query.email || ''));
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -326,20 +360,22 @@ doctorRegistryRouter.post(
   '/doctor-registry/accounts',
   validate(accountSchema),
   asyncHandler(async (req, res) => {
-    const input = req.body as z.infer<typeof accountSchema>;
+    const { password: rawPassword, ...rest } = req.body as z.infer<typeof accountSchema>;
+    const passwordHash = isPasswordHash(rawPassword) ? rawPassword : await hashPassword(rawPassword);
     const payload = {
-      ...input,
+      ...rest,
+      passwordHash,
       role: 'doctor',
-      approvedAt: input.approvedAt || new Date().toISOString(),
+      approvedAt: rest.approvedAt || new Date().toISOString(),
     };
     await prisma.platformSetting.upsert({
-      where: { key: `${ACC_PREFIX}${input.id}` },
-      create: { key: `${ACC_PREFIX}${input.id}`, value: JSON.stringify(payload) },
+      where: { key: `${ACC_PREFIX}${rest.id}` },
+      create: { key: `${ACC_PREFIX}${rest.id}`, value: JSON.stringify(payload) },
       update: { value: JSON.stringify(payload) },
     });
 
-    if (input.applicationId) {
-      const appKey = `${APP_PREFIX}${input.applicationId}`;
+    if (rest.applicationId) {
+      const appKey = `${APP_PREFIX}${rest.applicationId}`;
       const existingApp = await prisma.platformSetting.findUnique({ where: { key: appKey } });
       if (existingApp) {
         const parsed = parseJson<Record<string, unknown>>(existingApp.value);
@@ -350,7 +386,7 @@ doctorRegistryRouter.post(
               value: JSON.stringify({
                 ...parsed,
                 status: 'approved',
-                doctorId: input.id,
+                doctorId: rest.id,
                 approvedAt: payload.approvedAt,
               }),
             },
@@ -389,71 +425,67 @@ doctorRegistryRouter.post(
 
 doctorRegistryRouter.post(
   '/doctor-registry/login',
+  authLimiter,
   validate(loginSchema),
   asyncHandler(async (req, res) => {
+    const startedAt = performance.now();
     const { identifier, password } = req.body as z.infer<typeof loginSchema>;
     const normalized = identifier.trim().toLowerCase();
 
     const accountRows = await prisma.platformSetting.findMany({
       where: { key: { startsWith: ACC_PREFIX } },
     });
-    const matched = accountRows
-      .map((row) => parseJson<Record<string, unknown>>(row.value))
-      .find((item) => (
-        item && (
-          String(item.email || '').trim().toLowerCase() === normalized
-          || String(item.id || '').trim().toLowerCase() === normalized
-          || String(item.regNo || '').trim().toLowerCase() === normalized
+    const matchedEntry = accountRows
+      .map((row) => ({ key: row.key, account: parseJson<Record<string, unknown>>(row.value) }))
+      .find(({ account }) => (
+        account && (
+          String(account.email || '').trim().toLowerCase() === normalized
+          || String(account.id || '').trim().toLowerCase() === normalized
+          || String(account.regNo || '').trim().toLowerCase() === normalized
         )
       ));
 
-    if (matched) {
-      if (String(matched.password || '') !== password) {
-        res.status(401).json({
-          status: 'invalid_password',
-          message: 'Incorrect password. Use the temporary password from your credentials email.',
-        });
-        return;
-      }
-      const pKey = profileLookupKey(String(matched.email || ''), String(matched.name || ''));
-      const profileRow = pKey ? await prisma.platformSetting.findUnique({ where: { key: pKey } }) : null;
-      const profileOverride = profileRow ? parseJson<Record<string, unknown>>(profileRow.value) : null;
-      const merged = profileOverride
-        ? { ...matched, ...profileOverride, id: matched.id, email: matched.email }
-        : matched;
-      res.json({
-        status: 'ok',
-        account: {
-          ...toPublicDoctor(merged),
-          email: matched.email,
+    const { valid, needsUpgrade } = await verifyRegistrySecret(
+      password,
+      matchedEntry?.account ?? null,
+    );
+
+    if (!matchedEntry?.account || !valid) {
+      await ensureMinimumDuration(startedAt);
+      res.status(401).json({
+        status: 'invalid_credentials',
+        message: GENERIC_LOGIN_ERROR,
+      });
+      return;
+    }
+
+    const matched = matchedEntry.account;
+    if (needsUpgrade) {
+      const { password: _legacyPassword, ...rest } = matched;
+      await prisma.platformSetting.update({
+        where: { key: matchedEntry.key },
+        data: {
+          value: JSON.stringify({
+            ...rest,
+            passwordHash: await hashPassword(password),
+          }),
         },
       });
-      return;
     }
 
-    const appRows = await prisma.platformSetting.findMany({
-      where: { key: { startsWith: APP_PREFIX } },
+    const pKey = profileLookupKey(String(matched.email || ''), String(matched.name || ''));
+    const profileRow = pKey ? await prisma.platformSetting.findUnique({ where: { key: pKey } }) : null;
+    const profileOverride = profileRow ? parseJson<Record<string, unknown>>(profileRow.value) : null;
+    const merged = profileOverride
+      ? { ...matched, ...profileOverride, id: matched.id, email: matched.email }
+      : matched;
+    res.json({
+      status: 'ok',
+      account: {
+        ...toPublicDoctor(merged),
+        email: matched.email,
+      },
     });
-    const matchedApp = appRows
-      .map((row) => parseJson<Record<string, unknown>>(row.value))
-      .find((item) => item && String(item.email || '').trim().toLowerCase() === normalized);
-
-    if (matchedApp?.status === 'pending') {
-      res.status(403).json({
-        status: 'pending',
-        message: 'Your clinician application is still under review. Credentials arrive by email after approval.',
-      });
-      return;
-    }
-    if (matchedApp?.status === 'rejected') {
-      res.status(403).json({
-        status: 'rejected',
-        message: 'This application was not approved. Write to support@nayacura.com for assistance.',
-      });
-      return;
-    }
-
-    res.status(404).json({ status: 'not_found' });
   }),
 );
 
@@ -545,6 +577,7 @@ doctorRegistryRouter.post(
 
 doctorRegistryRouter.post(
   '/doctor-registry/change-password',
+  authLimiter,
   validate(doctorChangePasswordSchema),
   asyncHandler(async (req, res) => {
     const input = req.body as z.infer<typeof doctorChangePasswordSchema>;
@@ -563,19 +596,23 @@ doctorRegistryRouter.post(
 
     if (matchedRow) {
       const existing = parseJson<Record<string, unknown>>(matchedRow.value) || {};
-      if (existing.password && String(existing.password) !== String(input.currentPassword || '')) {
-        res.status(400).json({
-          code: 'INVALID_CURRENT_PASSWORD',
-          message: 'Current password is incorrect.',
-        });
-        return;
+      if (isPasswordHash(existing.passwordHash) || existing.password) {
+        const { valid } = await verifyRegistrySecret(String(input.currentPassword || ''), existing);
+        if (!valid) {
+          res.status(400).json({
+            code: 'INVALID_CURRENT_PASSWORD',
+            message: 'Current password is incorrect.',
+          });
+          return;
+        }
       }
+      const { password: _legacyPassword, ...rest } = existing;
       await prisma.platformSetting.update({
         where: { key: matchedRow.key },
         data: {
           value: JSON.stringify({
-            ...existing,
-            password: input.newPassword,
+            ...rest,
+            passwordHash: await hashPassword(input.newPassword),
             passwordUpdatedAt: new Date().toISOString(),
           }),
         },
@@ -589,7 +626,7 @@ doctorRegistryRouter.post(
       id: accountId,
       name: input.name || 'Clinician',
       email: normalizedEmail,
-      password: input.newPassword,
+      passwordHash: await hashPassword(input.newPassword),
       regNo: input.regNo || 'NMC-VERIFIED',
       council: input.council || 'Medical Council',
       specialty: input.specialty || 'Clinical Sexologist',

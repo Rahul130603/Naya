@@ -38,7 +38,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Seo } from '@/components/Seo';
-import { api, streamAi, type AiSource, type ChatLanguage } from '@/lib/api';
+import { api, streamAi, type AiSource, type ChatFocus, type ChatLanguage, type ChatMode } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/ui/Toast';
@@ -56,7 +56,34 @@ type ChatMessageUI = {
 
 type ConversationSummary = { id: string; title: string; updatedAt: string };
 
-type ModelMode = 'Naya Care' | 'Clinical Reason' | 'Relationship Guide';
+type ModelMode = ChatMode;
+
+const modeMeta: Record<ModelMode, string> = {
+  'Naya Care': 'Balanced emotional & clinical guidance',
+  'Clinical Reason': 'Structured factors, tracking & care signs',
+  'Relationship Guide': 'Partner communication, pacing & consent',
+};
+
+const specialistSuggestionsByLang = {
+  en: [
+    { text: 'Should I book a sexologist, urologist, or gynaecologist?', icon: Stethoscope },
+    { text: 'Which therapist helps with performance anxiety and stress?', icon: UserRound },
+    { text: 'Who can advise on low libido or hormone blood panels?', icon: Sparkles },
+    { text: 'Are video and audio consultations camera-optional?', icon: Clock },
+  ],
+  ta: [
+    { text: 'பாலியல் மருத்துவர், சிறுநீரக மருத்துவர் அல்லது மகளிர் நல மருத்துவரில் யாரைத் தேர்ந்தெடுக்க வேண்டும்?', icon: Stethoscope },
+    { text: 'பதற்றம் மற்றும் மன அழுத்தத்திற்கு எந்த ஆலோசகர் உதவுவார்?', icon: UserRound },
+    { text: 'குறைந்த விருப்பம் மற்றும் ஹார்மோன் பரிசோதனைக்கு யாரைச் சந்திக்க வேண்டும்?', icon: Sparkles },
+    { text: 'வீடியோ மற்றும் ஆடியோ ஆலோசனையில் கேமரா கட்டாயமா?', icon: Clock },
+  ],
+  tanglish: [
+    { text: 'Sexologist, urologist, gynaecologist-la yaara book pannanum?', icon: Stethoscope },
+    { text: 'Performance anxiety-ku endha therapist best-a iruppaanga?', icon: UserRound },
+    { text: 'Low libido & hormone tests-ku yaara consult pannalaam?', icon: Sparkles },
+    { text: 'Audio/video consult-la camera off option irukka?', icon: Clock },
+  ],
+};
 
 const suggestionsByLang = {
   en: [
@@ -173,6 +200,7 @@ export default function AI() {
   const [voiceModeOpen, setVoiceModeOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<Record<string, 'up' | 'down'>>({});
   const [isListening, setIsListening] = useState(false);
   const [headlineIndex, setHeadlineIndex] = useState(0);
 
@@ -213,16 +241,27 @@ export default function AI() {
     abortRef.current?.abort();
     setMessages([]);
     setConversationId(null);
+    setFeedback({});
     setInput('');
     setClearModalOpen(false);
     inputRef.current?.focus();
   }
 
+  const activeFocus: ChatFocus = activeTab === 'task' ? 'specialist' : 'chat';
+
   const handleSendVoiceQuery = async (queryText: string, signal: AbortSignal): Promise<string> => {
     let answer = '';
     let replySources: AiSource[] | undefined;
     const newConvId = await streamAi(
-      { message: queryText, conversationId, language, consent: true, voice: true },
+      {
+        message: queryText,
+        conversationId,
+        language,
+        mode: selectedModel,
+        focus: activeFocus,
+        consent: true,
+        voice: true,
+      },
       (token) => { answer += token; },
       signal,
       (sources) => { replySources = sources; },
@@ -271,7 +310,7 @@ export default function AI() {
 
     try {
       const id = await streamAi(
-        { message, conversationId, language, consent: true },
+        { message, conversationId, language, mode: selectedModel, focus: activeFocus, consent: true },
         (token) => {
           setMessages((prev) =>
             prev.map((item) =>
@@ -346,6 +385,23 @@ export default function AI() {
     void navigator.clipboard.writeText(text);
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 2000);
+  }
+
+  function handleFeedback(id: string, rating: 'up' | 'down') {
+    if (feedback[id] === rating) return;
+    setFeedback((prev) => ({ ...prev, [id]: rating }));
+    void api('/ai/feedback', {
+      method: 'POST',
+      body: { conversationId, messageId: id, rating },
+    }).catch(() => undefined);
+    push({
+      title: rating === 'up' ? 'Thanks for the feedback' : 'Feedback noted',
+      description:
+        rating === 'up'
+          ? 'Glad this guidance was helpful.'
+          : 'We will keep improving Naya’s responses.',
+      tone: 'success',
+    });
   }
 
   const filteredHistory = history.filter((c) =>
@@ -646,7 +702,7 @@ export default function AI() {
                 </button>
 
                 {modelDropdownOpen && (
-                  <div className="absolute right-0 top-full mt-1.5 w-52 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl z-30">
+                  <div className="absolute right-0 top-full mt-1.5 w-64 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl z-30">
                     {(['Naya Care', 'Clinical Reason', 'Relationship Guide'] as ModelMode[]).map(
                       (mode) => (
                         <button
@@ -657,14 +713,19 @@ export default function AI() {
                             setModelDropdownOpen(false);
                           }}
                           className={cn(
-                            'flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium transition-colors',
+                            'flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition-colors',
                             selectedModel === mode
-                              ? 'bg-emerald-50 text-[#15803D] font-bold'
+                              ? 'bg-emerald-50 text-[#15803D]'
                               : 'text-slate-700 hover:bg-slate-50',
                           )}
                         >
-                          <span>{mode}</span>
-                          {selectedModel === mode && <Check className="h-3.5 w-3.5 text-[#16A34A]" />}
+                          <span className="min-w-0">
+                            <span className="block font-bold">{mode}</span>
+                            <span className="block text-[10px] font-medium text-slate-500">
+                              {modeMeta[mode]}
+                            </span>
+                          </span>
+                          {selectedModel === mode && <Check className="h-3.5 w-3.5 shrink-0 text-[#16A34A]" />}
                         </button>
                       ),
                     )}
@@ -840,7 +901,8 @@ export default function AI() {
 
                 {/* Suggestion Prompts List (2-Column Clean White Cards) */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 w-full max-w-2xl text-left">
-                  {suggestionsByLang[language].map(({ text, icon: Icon }) => (
+                  {(activeTab === 'task' ? specialistSuggestionsByLang : suggestionsByLang)[language].map(
+                    ({ text, icon: Icon }) => (
                     <button
                       key={text}
                       type="button"
@@ -924,14 +986,28 @@ export default function AI() {
                                 </button>
                                 <button
                                   type="button"
-                                  className="rounded-lg p-1.5 hover:bg-slate-100 hover:text-[#16A34A] transition-colors"
+                                  onClick={() => handleFeedback(message.id, 'up')}
+                                  aria-pressed={feedback[message.id] === 'up'}
+                                  className={cn(
+                                    'rounded-lg p-1.5 transition-colors',
+                                    feedback[message.id] === 'up'
+                                      ? 'bg-emerald-50 text-[#16A34A]'
+                                      : 'hover:bg-slate-100 hover:text-[#16A34A]',
+                                  )}
                                   title="Good response"
                                 >
                                   <ThumbsUp className="h-4 w-4" />
                                 </button>
                                 <button
                                   type="button"
-                                  className="rounded-lg p-1.5 hover:bg-slate-100 hover:text-rose-500 transition-colors"
+                                  onClick={() => handleFeedback(message.id, 'down')}
+                                  aria-pressed={feedback[message.id] === 'down'}
+                                  className={cn(
+                                    'rounded-lg p-1.5 transition-colors',
+                                    feedback[message.id] === 'down'
+                                      ? 'bg-rose-50 text-rose-600'
+                                      : 'hover:bg-slate-100 hover:text-rose-500',
+                                  )}
                                   title="Poor response"
                                 >
                                   <ThumbsDown className="h-4 w-4" />
@@ -1024,6 +1100,16 @@ export default function AI() {
                       </button>
                     )}
                   </form>
+                </div>
+                <div className="flex items-center justify-between px-2 text-[11px] text-slate-500">
+                  <span>Naya is an AI companion — not a doctor. It cannot diagnose or prescribe.</span>
+                  <button
+                    type="button"
+                    onClick={() => setClearModalOpen(true)}
+                    className="font-semibold text-slate-500 hover:text-rose-600 hover:underline transition-colors"
+                  >
+                    Clear conversation
+                  </button>
                 </div>
               </div>
             </div>

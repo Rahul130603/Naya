@@ -6,3 +6,6 @@ process.env.DATA_ENCRYPTION_KEY =
   process.env.DATA_ENCRYPTION_KEY || 'nayacura-test-key-not-for-production';
 process.env.APP_URL = 'http://localhost:5173';
 process.env.CORS_ORIGIN = 'http://localhost:5173';
+// Keep offline unit tests deterministic even when backend/.env defines live API keys.
+process.env.LLM_API_KEY = '';
+process.env.SGAI_API_KEY = '';

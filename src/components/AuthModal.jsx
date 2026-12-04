@@ -4,10 +4,11 @@ import { Mail, Lock, User, ArrowRight, ShieldCheck, CheckCircle2, Stethoscope } 
 import Modal from './ui/Modal';
 import {
   EMAIL_ALREADY_USED_MESSAGE,
+  GENERIC_LOGIN_ERROR,
   HELLO_EMAIL,
   checkEmailAvailability,
   dispatchWelcomeEmail,
-  findPatientByEmail,
+  loginPatientAccount,
   registerPatient,
   rollbackLocalRegistration,
   syncPatientToServer,
@@ -90,21 +91,20 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess }) {
     }
 
     // Email Sign In
-    const existing = findPatientByEmail(cleanEmail);
-    if (existing && existing.password !== password) {
-      setError('Incorrect password for this email address.');
-      return;
+    try {
+      setSubmitting(true);
+      const result = await loginPatientAccount(cleanEmail, password);
+      setSubmitting(false);
+      if (result.status === 'ok' && result.user) {
+        onLoginSuccess(result.user);
+        onClose();
+        return;
+      }
+      setError(result.message || GENERIC_LOGIN_ERROR);
+    } catch {
+      setSubmitting(false);
+      setError(GENERIC_LOGIN_ERROR);
     }
-
-    const userObj = existing || {
-      id: 'NC-PAT-4921',
-      name: cleanEmail.split('@')[0] || 'Patient',
-      email: cleanEmail,
-      role: 'patient',
-      city: 'Chennai',
-    };
-    onLoginSuccess(userObj);
-    onClose();
   };
 
   return (
@@ -266,7 +266,7 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess }) {
               disabled={submitting}
               className="w-full py-3 rounded-xl bg-brand-navy hover:bg-brand-navy-dark disabled:opacity-60 text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-1.5"
             >
-              <span>{submitting ? 'Creating Account & Sending Mail...' : mode === 'register' ? 'Register & Send Welcome Email' : 'Sign In with Email'}</span>
+              <span>{submitting ? (mode === 'register' ? 'Creating Account & Sending Mail...' : 'Signing In...') : mode === 'register' ? 'Register & Send Welcome Email' : 'Sign In with Email'}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
 

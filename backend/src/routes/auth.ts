@@ -1,5 +1,12 @@
 import { Router } from 'express';
-import { hashPassword, verifyPassword } from '../services/passwords';
+import { performance } from 'node:perf_hooks';
+import {
+  ensureMinimumDuration,
+  hashPassword,
+  verifyPassword,
+  verifyPasswordConstantTime,
+} from '../services/passwords';
+import { logger } from '../utils/logger';
 import { beginAdminMfa, completeAdminMfa } from '../services/adminMfa';
 import { z as schemaZ } from 'zod/v3';
 import type { z } from 'zod/v3';
@@ -194,59 +201,61 @@ authRouter.post(
   optionalAuth,
   validate(loginSchema),
   asyncHandler(async (req, res) => {
+    const startedAt = performance.now();
     const { email, password, role } = req.body as {
       email: string;
       password: string;
       role?: string;
     };
     const user = await prisma.user.findUnique({ where: { email: normalizeEmail(email) } });
-    if (!user || user.deletedAt) {
+    const activeUser = user && !user.deletedAt ? user : null;
+    const valid = await verifyPasswordConstantTime(password, activeUser?.passwordHash);
+    if (!activeUser || !valid) {
+      await ensureMinimumDuration(startedAt);
       throw new UnauthorizedError('Email or password is incorrect.');
     }
-    const valid = await verifyPassword(password, user.passwordHash);
-    if (!valid) throw new UnauthorizedError('Email or password is incorrect.');
-    if (role && user.role !== role) {
+    if (role && activeUser.role !== role) {
       throw new ForbiddenError(
         'This account is not authorised for that portal. Use the sign-in page that matches your role.',
       );
     }
 
-    if (user.role === 'DOCTOR') {
-      const doctor = await prisma.doctorProfile.findUnique({ where: { userId: user.id } });
+    if (activeUser.role === 'DOCTOR') {
+      const doctor = await prisma.doctorProfile.findUnique({ where: { userId: activeUser.id } });
       if (!doctor?.verified || doctor.status !== 'VERIFIED') {
         throw new ForbiddenError('Clinician access requires admin approval.');
       }
     }
 
-    if (user.role === 'ADMIN') {
+    if (activeUser.role === 'ADMIN') {
       res.setHeader('Cache-Control', 'no-store');
       // Local development shortcut for the demo admin console. Production keeps
       // the authenticator requirement unconditionally.
       if (req.body?.skipMfa === true && !env.isProduction) {
-        await createSession(req, res, user.id, true);
-        await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
-        await audit({ req, actorId: user.id, actorRole: 'ADMIN', action: 'ADMIN_MFA_SKIPPED_DEV', entityType: 'User', entityId: user.id });
-        res.json({ user: await userPayload(user.id) });
+        await createSession(req, res, activeUser.id, true);
+        await prisma.user.update({ where: { id: activeUser.id }, data: { lastLoginAt: new Date() } });
+        await audit({ req, actorId: activeUser.id, actorRole: 'ADMIN', action: 'ADMIN_MFA_SKIPPED_DEV', entityType: 'User', entityId: activeUser.id });
+        res.json({ user: await userPayload(activeUser.id) });
         return;
       }
-      res.status(202).json(await beginAdminMfa(user.id, user.email));
+      res.status(202).json(await beginAdminMfa(activeUser.id, activeUser.email));
       return;
     }
-    if (!user.passwordHash.startsWith('$argon2id$')) {
-      await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(password) } });
+    if (!activeUser.passwordHash.startsWith('$argon2id$')) {
+      await prisma.user.update({ where: { id: activeUser.id }, data: { passwordHash: await hashPassword(password) } });
     }
-    await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
-    await createSession(req, res, user.id);
+    await prisma.user.update({ where: { id: activeUser.id }, data: { lastLoginAt: new Date() } });
+    await createSession(req, res, activeUser.id);
     await audit({
       req,
-      actorId: user.id,
-      actorRole: user.role,
+      actorId: activeUser.id,
+      actorRole: activeUser.role,
       action: 'AUTH_LOGIN',
       entityType: 'User',
-      entityId: user.id,
+      entityId: activeUser.id,
     });
 
-    res.json({ user: await userPayload(user.id) });
+    res.json({ user: await userPayload(activeUser.id) });
   }),
 );
 
@@ -281,6 +290,7 @@ authRouter.post(
   authLimiter,
   validate(forgotPasswordSchema),
   asyncHandler(async (req, res) => {
+    const startedAt = performance.now();
     const { email } = req.body as { email: string };
     const user = await prisma.user.findUnique({ where: { email: normalizeEmail(email) }, include: { doctor: true } });
     if (user && !user.deletedAt && (user.role !== 'DOCTOR' || (user.doctor?.verified && user.doctor.status === 'VERIFIED'))) {
@@ -293,19 +303,29 @@ authRouter.post(
         },
       });
       const resetUrl = `${env.APP_URL}/reset-password?token=${rawToken}${user.role === 'DOCTOR' ? '&portal=doctor' : ''}`;
-      await sendPasswordReset(user.email, resetUrl);
       if (env.isDemo && !env.smtpConfigured && user.role !== 'DOCTOR') {
         console.info(`[nayacura demo] Password reset link for local testing: ${resetUrl}`);
       }
-      await audit({
+      // Send email and audit asynchronously so SMTP network latency cannot reveal account existence.
+      void sendPasswordReset(user.email, resetUrl).catch((error) => {
+        logger.warn('auth.forgot_password_mail_failed', {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      });
+      void audit({
         req,
         actorId: user.id,
         actorRole: user.role,
         action: 'AUTH_PASSWORD_RESET_REQUESTED',
         entityType: 'User',
         entityId: user.id,
+      }).catch((error) => {
+        logger.warn('auth.forgot_password_audit_failed', {
+          error: error instanceof Error ? error.message : String(error),
+        });
       });
     }
+    await ensureMinimumDuration(startedAt);
     res.json({
       message:
         'If an account exists for that email, a reset link has been sent. For local demo without SMTP, check the API terminal.',

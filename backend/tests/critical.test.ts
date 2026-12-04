@@ -230,6 +230,32 @@ describe('Nayacura critical API workflows', () => {
     expect(deleted.status).toBe(404);
   });
 
+  it('supports Specialist Guide focus and records AI message feedback', async () => {
+    const agent = request.agent(app);
+    const token = await csrf(agent);
+    const response = await agent
+      .post('/api/ai/chat')
+      .set('X-CSRF-Token', token)
+      .set('Content-Type', 'application/json')
+      .set('Accept', 'text/event-stream')
+      .send({
+        message: 'I feel anxious about intimacy',
+        language: 'en',
+        mode: 'Clinical Reason',
+        focus: 'specialist',
+        consent: false,
+      });
+    expect(response.status).toBe(200);
+    expect(response.text).toContain('Psychosexual Therapist');
+
+    const fb = await agent
+      .post('/api/ai/feedback')
+      .set('X-CSRF-Token', token)
+      .send({ messageId: 'msg-test-1', rating: 'up' })
+      .expect(201);
+    expect(fb.body.ok).toBe(true);
+  });
+
   it('accepts a support ticket and returns a reference', async () => {
     const agent = request.agent(app);
     const token = await csrf(agent);

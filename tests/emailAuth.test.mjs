@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   EMAIL_ALREADY_USED_MESSAGE,
+  GENERIC_LOGIN_ERROR,
   HELLO_EMAIL,
   approveApplication,
   approveDirectDoctor,
@@ -10,6 +11,7 @@ import {
   getDoctorProfileOverride,
   listMail,
   loginDoctorAccount,
+  loginPatientAccount,
   registerPatient,
   saveDoctorProfileLocal,
   submitApplication,
@@ -219,10 +221,52 @@ test('clinician profile/photo edits persist and password changes update login ve
   assert.equal(okPw.ok, true);
 
   const oldLogin = await loginDoctorAccount(account.email, account.password);
-  assert.equal(oldLogin.status, 'invalid_password');
+  assert.equal(oldLogin.status, 'invalid_credentials');
+  assert.equal(oldLogin.message, GENERIC_LOGIN_ERROR);
+
+  const missingLogin = await loginDoctorAccount('unknown.doctor@clinic.org', 'SomePassword123');
+  assert.equal(missingLogin.status, 'invalid_credentials');
+  assert.equal(missingLogin.message, GENERIC_LOGIN_ERROR);
+
+  submitApplication({
+    fullName: 'Dr. Pending Clinician',
+    email: 'pending.doc@clinic.org',
+    city: 'Chennai',
+    languages: 'English',
+    specialty: 'Clinical Sexology',
+    qualification: 'MBBS',
+    experience: '4',
+    council: 'TNMC',
+    regNo: 'TNMC-44001',
+  });
+  const pendingLogin = await loginDoctorAccount('pending.doc@clinic.org', 'AnyPassword123');
+  assert.equal(pendingLogin.status, 'invalid_credentials');
+  assert.equal(pendingLogin.message, GENERIC_LOGIN_ERROR);
 
   const newLogin = await loginDoctorAccount(account.email, 'Updated@999');
   assert.equal(newLogin.status, 'ok');
   assert.equal(newLogin.account.name, 'Dr. Meera Updated');
   assert.equal(newLogin.account.photoUrl, 'data:image/jpeg;base64,ZmFrZQ==');
+});
+
+test('patient login returns identical generic error for wrong password and unknown email', async () => {
+  installMockWindow();
+
+  registerPatient({
+    name: 'Ananya R.',
+    email: 'ananya@example.com',
+    password: 'SecretPassword1',
+  });
+
+  const ok = await loginPatientAccount('ananya@example.com', 'SecretPassword1');
+  assert.equal(ok.status, 'ok');
+  assert.equal(ok.user.email, 'ananya@example.com');
+
+  const wrongPw = await loginPatientAccount('ananya@example.com', 'WrongPassword9');
+  assert.equal(wrongPw.status, 'invalid_credentials');
+  assert.equal(wrongPw.message, GENERIC_LOGIN_ERROR);
+
+  const missingEmail = await loginPatientAccount('not.registered@example.com', 'WrongPassword9');
+  assert.equal(missingEmail.status, 'invalid_credentials');
+  assert.equal(missingEmail.message, GENERIC_LOGIN_ERROR);
 });

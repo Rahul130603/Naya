@@ -1,5 +1,7 @@
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
 export type ChatLanguage = 'en' | 'ta' | 'tanglish';
+export type ChatMode = 'Naya Care' | 'Clinical Reason' | 'Relationship Guide';
+export type ChatFocus = 'chat' | 'specialist';
 export type AiSource = { title: string; url: string };
 
 export class ApiError extends Error {
@@ -61,7 +63,12 @@ function saveLocalConversations(list: ReturnType<typeof getLocalConversations>) 
   }
 }
 
-function getClinicalFallbackReply(message: string, language: ChatLanguage = 'en'): { reply: string; sources: AiSource[] } {
+function getClinicalFallbackReply(
+  message: string,
+  language: ChatLanguage = 'en',
+  mode: ChatMode = 'Naya Care',
+  focus: ChatFocus = 'chat',
+): { reply: string; sources: AiSource[] } {
   const lower = message.toLowerCase();
   const isEmergency = /suicide|kill myself|end my life|self[- ]harm|overdose|chest pain|heavy bleeding|tharkolai|tharkkolai|nenju vali|adhiga ratham|தற்கொலை|உயிரை மாய்த்து|நெஞ்சு வலி|அதிக இரத்தம்/.test(lower);
 
@@ -81,6 +88,41 @@ function getClinicalFallbackReply(message: string, language: ChatLanguage = 'en'
     return {
       reply: "I'm Naya, an AI assistant — not a doctor. What you have described may be an emergency. Please contact your local emergency service immediately (112 in India) or go to the nearest emergency hospital. If you can, stay with a trusted person. This chat cannot provide emergency medical care.",
       sources: [{ title: 'National Emergency Helpline India (112)', url: 'https://112.gov.in' }],
+    };
+  }
+
+  if (focus === 'specialist' && !/^(?:hi|hello|hey|hai|vanakkam|வணக்கம்|namaste)\b/i.test(lower)) {
+    if (/anxiet|anxious|stress|fear|shame|desire|libido|partner|relationship|couple|communication|பதற்றம்|கவலை|உறவு|துணை|விருப்பம்/.test(lower)) {
+      return {
+        reply:
+          language === 'ta'
+            ? 'உங்கள் கவலைக்கு **பாலியல் மனநல ஆலோசகர் (Psychosexual Therapist / Couples Counsellor)** பொருத்தமாக இருப்பார். **Find Specialists** பக்கத்தில் மொழி மற்றும் ஆலோசனை வகையைத் தேர்ந்தெடுத்து முன்பதிவு செய்யுங்கள்.'
+            : language === 'tanglish'
+              ? 'Unga concern-ku **Psychosexual Therapist / Couples Counsellor** suitable-a iruppaanga. **Find Specialists** page-la language and consultation mode filter panni book pannalaam.'
+              : 'For intimacy anxiety, desire changes, or partner communication, a **Psychosexual Therapist** or **Couples Counsellor** is usually the best fit. Use **Find Specialists** to filter clinicians by language and consultation format.',
+        sources: [{ title: 'Nayacura Specialist Directory', url: 'https://nayacura.com/consult-sexologist' }],
+      };
+    }
+    return {
+      reply:
+        language === 'ta'
+          ? 'உங்கள் அறிகுறிகளுக்கு ஏற்ப **பாலியல் மருத்துவர் (Andrologist / Sexologist)**, **மகளிர் நல மருத்துவர்**, அல்லது **சிறுநீரக மருத்துவர்** சிறந்த தொடக்கமாக இருப்பார். **Find Specialists** பக்கத்தில் நிபுணர்களைத் தேர்ந்தெடுக்கலாம்.'
+          : language === 'tanglish'
+            ? 'Physical or hormonal symptoms-ku **Sexual Medicine / Andrologist**, **Gynaecologist**, illa **Urologist** best starting point. **Find Specialists** page-la verified doctors-a filter panni book pannunga.'
+            : 'For physical or hormonal concerns, start with a **Sexual Medicine / Andrology Physician**, **Gynaecologist**, or **Urologist**. Visit **Find Specialists** to browse verified clinicians by language and slot availability.',
+      sources: [{ title: 'Nayacura Specialist Directory', url: 'https://nayacura.com/consult-sexologist' }],
+    };
+  }
+
+  if (mode === 'Relationship Guide' && /^(?:hi|hello|hey|hai|vanakkam|வணக்கம்|namaste)\b/i.test(lower)) {
+    return {
+      reply:
+        language === 'ta'
+          ? 'வணக்கம்! நான் நயா (Relationship Guide). துணையுடனான உரையாடல், புரிதல் மற்றும் எல்லைகள் குறித்து தயக்கமின்றி கேளுங்கள்.'
+          : language === 'tanglish'
+            ? 'Vanakkam! Naan Naya (Relationship Guide mode). Partner kooda communication, pacing, boundaries pathi thayakkam illama kelunga.'
+            : "Hello! I'm Naya in Relationship Guide mode. Ask freely about partner communication, intimacy pacing, consent, or relationship stress.",
+      sources: [{ title: 'Nayacura Confidential Care', url: 'https://nayacura.com/privacy-standards' }],
     };
   }
 
@@ -210,14 +252,27 @@ function getClinicalFallbackReply(message: string, language: ChatLanguage = 'en'
 }
 
 async function clientFallbackStreamAi(
-  payload: { message: string; conversationId?: string | null; language?: ChatLanguage; consent: boolean; voice?: boolean },
+  payload: {
+    message: string;
+    conversationId?: string | null;
+    language?: ChatLanguage;
+    mode?: ChatMode;
+    focus?: ChatFocus;
+    consent: boolean;
+    voice?: boolean;
+  },
   onToken: (token: string) => void,
   signal?: AbortSignal,
   onSources?: (sources: AiSource[]) => void,
 ): Promise<string> {
   const convId = payload.conversationId || `conv-${Date.now()}`;
   const lang = payload.language || 'en';
-  const { reply, sources } = getClinicalFallbackReply(payload.message, lang);
+  const { reply, sources } = getClinicalFallbackReply(
+    payload.message,
+    lang,
+    payload.mode ?? 'Naya Care',
+    payload.focus ?? 'chat',
+  );
 
   if (onSources && sources.length > 0) {
     onSources(sources);
@@ -259,43 +314,44 @@ async function clientFallbackStreamAi(
   return convId;
 }
 
+function fallbackLocalConversations<T>(path: string, method: string): T | null {
+  if (!path.startsWith('/ai/conversations')) return null;
+  try {
+    const localList = getLocalConversations();
+    if (path === '/ai/conversations' && method === 'GET') {
+      return {
+        conversations: localList.map((c) => ({
+          id: c.id,
+          title: c.title,
+          updatedAt: c.updatedAt,
+        })),
+      } as T;
+    }
+    const match = path.match(/^\/ai\/conversations\/([^/?]+)/);
+    if (match) {
+      const targetId = match[1];
+      if (method === 'DELETE') {
+        saveLocalConversations(localList.filter((c) => c.id !== targetId));
+        return undefined as T;
+      }
+      if (method === 'GET') {
+        const found = localList.find((c) => c.id === targetId);
+        if (found) {
+          return {
+            conversation: { id: found.id, language: found.language },
+            messages: found.messages,
+          } as T;
+        }
+      }
+    }
+  } catch {
+    /* ignore storage error */
+  }
+  return null;
+}
+
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const method = (options.method || 'GET').toUpperCase();
-
-  // Local storage interception for AI conversations to support instant zero-config guest chat
-  if (path.startsWith('/ai/conversations')) {
-    try {
-      const localList = getLocalConversations();
-      if (path === '/ai/conversations' && method === 'GET') {
-        return {
-          conversations: localList.map((c) => ({
-            id: c.id,
-            title: c.title,
-            updatedAt: c.updatedAt,
-          })),
-        } as T;
-      }
-      const match = path.match(/^\/ai\/conversations\/([^/?]+)/);
-      if (match) {
-        const targetId = match[1];
-        if (method === 'DELETE') {
-          saveLocalConversations(localList.filter((c) => c.id !== targetId));
-          return undefined as T;
-        }
-        if (method === 'GET') {
-          const found = localList.find((c) => c.id === targetId);
-          if (found) {
-            return {
-              conversation: { id: found.id, language: found.language },
-              messages: found.messages,
-            } as T;
-          }
-        }
-      }
-    } catch {
-      /* continue to fetch */
-    }
-  }
 
   if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) await ensureCsrf();
 
@@ -322,8 +378,9 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
             ? options.body
             : JSON.stringify(options.body),
     });
-  } catch (netErr) {
-    // If fetching /ai/conversations failed over network, return empty local list rather than throw
+  } catch {
+    const local = fallbackLocalConversations<T>(path, method);
+    if (local !== null) return local;
     if (path === '/ai/conversations' && method === 'GET') {
       return { conversations: [] } as T;
     }
@@ -331,16 +388,11 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   }
 
   if (!res.ok) {
-    if (path.startsWith('/ai/conversations')) {
-      const localList = getLocalConversations();
+    if (path.startsWith('/ai/conversations') && (res.status === 401 || res.status >= 500)) {
+      const local = fallbackLocalConversations<T>(path, method);
+      if (local !== null) return local;
       if (path === '/ai/conversations' && method === 'GET') {
-        return {
-          conversations: localList.map((c) => ({
-            id: c.id,
-            title: c.title,
-            updatedAt: c.updatedAt,
-          })),
-        } as T;
+        return { conversations: [] } as T;
       }
     }
     let error: { message?: string; code?: string; details?: unknown } = {};
@@ -363,7 +415,15 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 }
 
 export async function streamAi(
-  payload: { message: string; conversationId?: string | null; language?: ChatLanguage; consent: boolean; voice?: boolean },
+  payload: {
+    message: string;
+    conversationId?: string | null;
+    language?: ChatLanguage;
+    mode?: ChatMode;
+    focus?: ChatFocus;
+    consent: boolean;
+    voice?: boolean;
+  },
   onToken: (token: string) => void,
   signal?: AbortSignal,
   onSources?: (sources: AiSource[]) => void,

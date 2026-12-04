@@ -7,6 +7,7 @@ const MAIL_KEY = 'nayacura_mail_outbox_v1';
 const EVENT = 'nayacura:doctor-registry';
 
 export const HELLO_EMAIL = 'hello@nayacura.com';
+export const GENERIC_LOGIN_ERROR = 'Email or password is incorrect.';
 export const EMAIL_ALREADY_USED_MESSAGE =
   'This email is already used. Please sign in or use a different email address.';
 
@@ -447,6 +448,64 @@ export async function hydratePublicDoctors() {
   }
 }
 
+/**
+ * Authenticates via the core backend session endpoint (/api/auth/login).
+ */
+export async function loginPortalAccount({ email, password, role, skipMfa = false }) {
+  const cleanEmail = normalizeEmailValue(email);
+  const response = await csrfPost('/api/auth/login', {
+    email: cleanEmail,
+    password,
+    ...(role ? { role } : {}),
+    ...(skipMfa ? { skipMfa: true } : {}),
+  });
+  if (!response) {
+    return { status: 'unreachable', message: GENERIC_LOGIN_ERROR };
+  }
+  const data = await response.json().catch(() => ({}));
+  if (response.status === 202 && data?.challenge) {
+    return {
+      status: 'mfa_required',
+      message: 'Multi-factor verification is required. Complete sign-in on /admin/login.',
+    };
+  }
+  if (response.ok && data?.user) {
+    return {
+      status: 'ok',
+      user: {
+        ...data.user,
+        role: String(data.user.role || role || 'patient').toLowerCase(),
+      },
+    };
+  }
+  if (response.status === 429) {
+    return {
+      status: 'rate_limited',
+      message: data?.message || 'Too many sign-in attempts. Please wait 15 minutes before trying again.',
+    };
+  }
+  if (response.status === 403) {
+    return { status: 'forbidden', message: data?.message || GENERIC_LOGIN_ERROR };
+  }
+  return { status: 'invalid_credentials', message: data?.message || GENERIC_LOGIN_ERROR };
+}
+
+export async function loginPatientAccount(email, password) {
+  const cleanEmail = normalizeEmailValue(email);
+  const localPatient = findPatientByEmail(cleanEmail);
+  if (localPatient) {
+    if (localPatient.password === password) {
+      return { status: 'ok', user: localPatient };
+    }
+    return { status: 'invalid_credentials', message: GENERIC_LOGIN_ERROR };
+  }
+  const portalResult = await loginPortalAccount({ email: cleanEmail, password, role: 'PATIENT' });
+  if (portalResult.status === 'ok' || portalResult.status === 'rate_limited' || portalResult.status === 'forbidden') {
+    return portalResult;
+  }
+  return { status: 'invalid_credentials', message: GENERIC_LOGIN_ERROR };
+}
+
 export async function loginDoctorAccount(identifier, password) {
   const normalized = String(identifier || '').trim().toLowerCase();
   const localAccount = listAccounts().find((item) => (
@@ -458,8 +517,8 @@ export async function loginDoctorAccount(identifier, password) {
   if (localAccount) {
     if (localAccount.password !== password) {
       return {
-        status: 'invalid_password',
-        message: 'Incorrect password. Use the temporary password from your credentials email.',
+        status: 'invalid_credentials',
+        message: GENERIC_LOGIN_ERROR,
       };
     }
     const override = getDoctorProfileOverride(localAccount.email, localAccount.name);
@@ -479,26 +538,18 @@ export async function loginDoctorAccount(identifier, password) {
         account: override ? { ...data.account, ...override, email: data.account.email } : data.account,
       };
     }
-    if (data?.status === 'invalid_password' || data?.status === 'pending' || data?.status === 'rejected') {
-      return data;
+    if (response.status === 429) {
+      return {
+        status: 'rate_limited',
+        message: data?.message || 'Too many sign-in attempts. Please wait 15 minutes before trying again.',
+      };
     }
   }
 
-  const application = findApplicationByEmail(normalized);
-  if (application?.status === 'pending') {
-    return {
-      status: 'pending',
-      message: 'Your clinician application is still under review. Credentials arrive by email after approval.',
-    };
-  }
-  if (application?.status === 'rejected') {
-    return {
-      status: 'rejected',
-      message: 'This application was not approved. Write to support@nayacura.com for assistance.',
-    };
-  }
-
-  return { status: 'not_found' };
+  return {
+    status: 'invalid_credentials',
+    message: GENERIC_LOGIN_ERROR,
+  };
 }
 
 export function listPatientAccounts() {
