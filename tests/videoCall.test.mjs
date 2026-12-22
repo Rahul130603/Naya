@@ -62,7 +62,7 @@ test('VideoCallRoom includes Audio-Only toggle and LiveKit DataChannel in-call c
   assert.match(room, /publishData\(/);
   assert.match(room, /sendSignal\(roomCode, role, 'chat', message\)/);
   assert.match(room, /message\.type === 'chat'/);
-  assert.match(room, /absolute inset-2 z-40/);
+  assert.match(room, /absolute inset-0 z-40/);
   assert.match(room, /lg:static/);
   assert.match(room, /toggleAudioOnly/);
   assert.match(room, /aria-label="In-call chat"/);

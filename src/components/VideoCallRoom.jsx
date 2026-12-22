@@ -650,11 +650,11 @@ export default function VideoCallRoom({
           </div>
         </div>
 
-        {/* In-Call Encrypted Chat Panel (overlay on mobile, side panel on desktop) */}
+        {/* In-Call Encrypted Chat Panel (full cover on mobile, side panel on desktop) */}
         {chatOpen && (
           <aside
             aria-label="In-call chat"
-            className="absolute inset-2 z-40 flex flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#0A1526]/95 backdrop-blur-md shadow-2xl lg:static lg:inset-auto lg:h-full lg:w-80 lg:shrink-0 lg:rounded-3xl lg:border-white/10 lg:bg-[#0A1526]"
+            className="absolute inset-0 z-40 flex flex-col overflow-hidden bg-[#0A1526] lg:static lg:inset-auto lg:h-full lg:w-80 lg:shrink-0 lg:rounded-3xl lg:border lg:border-white/10 lg:shadow-2xl"
           >
             <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
               <div className="flex items-center gap-2">
@@ -670,8 +670,9 @@ export default function VideoCallRoom({
                 type="button"
                 aria-label="Close chat"
                 onClick={() => setChatOpen(false)}
-                className="rounded-full p-1.5 text-slate-400 hover:bg-white/10 hover:text-white transition"
+                className="inline-flex items-center gap-1 rounded-full border border-white/10 px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 hover:bg-white/10 hover:text-white transition"
               >
+                <span className="lg:hidden">Video</span>
                 <X className="h-4 w-4" />
               </button>
             </div>
