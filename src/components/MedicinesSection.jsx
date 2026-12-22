@@ -356,9 +356,9 @@ export default function MedicinesSection({ onOrderMedicine, storeOrders = [], on
                 
                 <div className="relative h-44 w-full rounded-2xl bg-gradient-to-b from-emerald-50/50 to-white flex items-center justify-center overflow-hidden mb-4">
                   <img 
-                    src="https://images.unsplash.com/photo-1615485290382-441e4d049cb5?auto=format&fit=crop&q=80&w=400" 
+                    src="/products/himalayan-shilajit-resin.jpg" 
                     alt="Himalayan Shilajit Resin"
-                    className="h-36 w-36 object-contain drop-shadow-md group-hover:scale-105 transition-transform duration-300" 
+                    className="h-40 w-40 rounded-xl object-cover drop-shadow-md group-hover:scale-105 transition-transform duration-300" 
                   />
                   <span className="absolute bottom-2 left-2 rounded-lg bg-white/90 border border-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-700 shadow-2xs">
                     Pure Gold Grade
@@ -716,22 +716,36 @@ export default function MedicinesSection({ onOrderMedicine, storeOrders = [], on
       <Modal isOpen={!!selectedProduct} onClose={closeProduct} title="Product details" maxWidth="max-w-2xl">
         {selectedProduct && (
           <div className="grid gap-6 sm:grid-cols-2">
-            <div className="h-64 w-full rounded-2xl bg-slate-50 flex items-center justify-center p-4 overflow-hidden border border-slate-100">
+            <div className="h-64 w-full rounded-2xl bg-slate-50 flex items-center justify-center overflow-hidden border border-slate-100 relative">
               {selectedProduct.image ? (
                 <img 
                   src={selectedProduct.image} 
                   alt={selectedProduct.title} 
-                  className="max-h-full max-w-full object-contain" 
+                  className="h-full w-full object-cover" 
                 />
               ) : (
                 <ProductArtwork product={selectedProduct} className="min-h-56 rounded-2xl" />
               )}
+              {selectedProduct.discount && (
+                <span className="absolute left-3 top-3 rounded-full bg-[#16A34A] px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-white shadow-sm">
+                  {selectedProduct.discount}
+                </span>
+              )}
             </div>
             
             <div>
-              <p className="text-xs font-bold uppercase tracking-wide text-[#16A34A]">
-                {selectedProduct.group}
-              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-xs font-bold uppercase tracking-wide text-[#16A34A]">
+                  {selectedProduct.group}
+                </p>
+                <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                  selectedProduct.consult
+                    ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                    : 'bg-emerald-50 text-[#15803D] border border-emerald-200'
+                }`}>
+                  {selectedProduct.consult ? 'Doctor Review Required' : 'Ready to Order'}
+                </span>
+              </div>
               
               <h3 className="mt-2 text-xl font-extrabold text-[#0B3B82]">
                 {selectedProduct.title}
@@ -745,18 +759,31 @@ export default function MedicinesSection({ onOrderMedicine, storeOrders = [], on
                 {selectedProduct.desc || selectedProduct.copy}
               </p>
               
-              <div className="mt-4 flex items-baseline gap-2">
+              <div className="mt-4 flex flex-wrap items-baseline gap-2">
                 <span className="text-2xl font-extrabold text-[#0B3B82]">
                   {money(selectedProduct.price)}
                 </span>
                 <span className="text-sm font-normal text-slate-400 line-through">
                   {money(selectedProduct.originalPrice)}
                 </span>
+                {selectedProduct.originalPrice > selectedProduct.price && (
+                  <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-[#15803D]">
+                    Save {money(selectedProduct.originalPrice - selectedProduct.price)}
+                  </span>
+                )}
               </div>
               
-              <p className="mb-5 mt-2 flex items-center gap-2 text-xs font-semibold text-slate-500">
-                <Package className="h-4 w-4 text-[#16A34A]" /> 100% Plain packaging guaranteed
-              </p>
+              <div className="mb-5 mt-3 grid grid-cols-1 gap-1.5 rounded-xl border border-slate-100 bg-slate-50 p-3 text-[11px] font-semibold text-slate-600">
+                <span className="flex items-center gap-2">
+                  <Package className="h-3.5 w-3.5 shrink-0 text-[#16A34A]" /> 100% plain unbranded outer box
+                </span>
+                <span className="flex items-center gap-2">
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#16A34A]" /> Genuine sealed pack from verified partners
+                </span>
+                <span className="flex items-center gap-2">
+                  <LockKeyhole className="h-3.5 w-3.5 shrink-0 text-[#16A34A]" /> Discreet billing descriptor (no product names)
+                </span>
+              </div>
               
               {selectedProduct.consult ? (
                 <Link 
@@ -968,11 +995,35 @@ export default function MedicinesSection({ onOrderMedicine, storeOrders = [], on
               <h3 className="mb-4 font-bold text-[#0B3B82]">Order summary</h3>
               <OrderSummary totals={totals} />
               
-              {totals.subtotal < 799 && (
-                <p className="mt-3 text-xs leading-relaxed text-slate-500">
-                  Add {money(799 - totals.subtotal)} more for free delivery.
-                </p>
-              )}
+              <div className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50/70 p-3">
+                <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
+                  {totals.subtotal >= 799 ? (
+                    <span className="flex items-center gap-1.5 text-[#15803D]">
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0" /> Free Express Delivery unlocked!
+                    </span>
+                  ) : (
+                    <span className="text-slate-700">
+                      Add <span className="text-[#15803D]">{money(799 - totals.subtotal)}</span> for Free Delivery
+                    </span>
+                  )}
+                  <span className="text-[10px] font-semibold text-slate-500">
+                    {Math.min(100, Math.round((totals.subtotal / 799) * 100))}%
+                  </span>
+                </div>
+                <div
+                  role="progressbar"
+                  aria-label="Free delivery progress"
+                  aria-valuemin={0}
+                  aria-valuemax={799}
+                  aria-valuenow={Math.min(799, totals.subtotal)}
+                  className="mt-2 h-2 w-full overflow-hidden rounded-full bg-white"
+                >
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-[#16A34A] to-emerald-400 transition-all duration-300"
+                    style={{ width: `${Math.min(100, Math.round((totals.subtotal / 799) * 100))}%` }}
+                  />
+                </div>
+              </div>
               
               <button 
                 type="button" 

@@ -14,13 +14,33 @@ type UserRecord = {
   doctor?: { verified: boolean; status: string } | null;
 };
 
+type SessionRecord = {
+  id: string;
+  userId: string;
+  tokenHash: string;
+  expiresAt: Date;
+  mfaVerifiedAt: Date | null;
+  revokedAt: Date | null;
+  user: {
+    id: string;
+    email: string;
+    name: string;
+    role: string;
+    emailVerified: boolean;
+    deletedAt: Date | null;
+    doctor: { verified: boolean; status: string } | null;
+  };
+};
+
 const {
   userStore,
+  sessionStore,
   platformSettingStore,
   resetTokens,
   sendPasswordResetMock,
 } = vi.hoisted(() => ({
   userStore: new Map<string, UserRecord>(),
+  sessionStore: new Map<string, SessionRecord>(),
   platformSettingStore: new Map<string, string>(),
   resetTokens: [] as Array<Record<string, unknown>>,
   sendPasswordResetMock: vi.fn(
@@ -42,6 +62,11 @@ vi.mock('../src/config/prisma', () => ({
         return null;
       }),
       update: vi.fn(async () => ({})),
+    },
+    session: {
+      findUnique: vi.fn(async ({ where }: { where: { tokenHash: string } }) => {
+        return sessionStore.get(where.tokenHash) ?? null;
+      }),
     },
     passwordResetToken: {
       create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
@@ -94,15 +119,40 @@ vi.mock('../src/services/mailer', () => ({
   sendVerificationEmail: vi.fn(async () => ({ delivered: false })),
 }));
 
+import { optionalAuth } from '../src/middleware/auth';
 import { authRouter } from '../src/routes/auth';
 import { doctorRegistryRouter } from '../src/routes/doctorRegistry';
 import { hashPassword } from '../src/services/passwords';
+import { hashToken } from '../src/utils/crypto';
 import { errorHandler } from '../src/utils/http';
+
+function registerSession(token: string, role: string, options: { mfaVerified?: boolean } = {}) {
+  const tokenHash = hashToken(token);
+  sessionStore.set(tokenHash, {
+    id: `sess-${token}`,
+    userId: `user-${token}`,
+    tokenHash,
+    expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+    mfaVerifiedAt: options.mfaVerified === false ? null : new Date(),
+    revokedAt: null,
+    user: {
+      id: `user-${token}`,
+      email: `${role.toLowerCase()}@nayacura.test`,
+      name: `${role} User`,
+      role,
+      emailVerified: true,
+      deletedAt: null,
+      doctor: role === 'DOCTOR' ? { verified: true, status: 'VERIFIED' } : null,
+    },
+  });
+  return `nayacura_session=${token}`;
+}
 
 function buildAuthApp() {
   const app = express();
   app.use(express.json());
   app.use(cookieParser());
+  app.use('/api', optionalAuth);
   app.use('/api/auth', authRouter);
   app.use('/api', doctorRegistryRouter);
   app.use(errorHandler);
@@ -112,6 +162,7 @@ function buildAuthApp() {
 describe('Auth enumeration and timing-attack protections', () => {
   beforeEach(() => {
     userStore.clear();
+    sessionStore.clear();
     platformSettingStore.clear();
     resetTokens.length = 0;
     sendPasswordResetMock.mockClear();
@@ -201,9 +252,11 @@ describe('Auth enumeration and timing-attack protections', () => {
 
   it('hashes doctor-registry credentials, returns generic 401 for all failures, and upgrades legacy accounts', async () => {
     const app = buildAuthApp();
+    const adminCookie = registerSession('admin-sec-token', 'ADMIN');
 
     await request(app)
       .post('/api/doctor-registry/accounts')
+      .set('Cookie', adminCookie)
       .send({
         id: 'NC-DOC-SEC1',
         name: 'Dr. Security Test',
@@ -292,5 +345,68 @@ describe('Auth enumeration and timing-attack protections', () => {
       .send({ identifier: 'doc.sec@clinic.test', password: 'NewStrongPass@456' })
       .expect(200);
     expect(updatedLogin.body.status).toBe('ok');
+  });
+
+  it('requires verified ADMIN role on doctor-registry application listing, approval, and rejection routes', async () => {
+    const app = buildAuthApp();
+    const patientCookie = registerSession('patient-guard-token', 'PATIENT');
+    const doctorCookie = registerSession('doctor-guard-token', 'DOCTOR');
+    const unverifiedAdminCookie = registerSession('admin-nomfa-token', 'ADMIN', { mfaVerified: false });
+    const adminCookie = registerSession('admin-guard-token', 'ADMIN');
+
+    platformSettingStore.set(
+      'doctor-registry:app:DOC-REQ-GUARD1',
+      JSON.stringify({
+        id: 'DOC-REQ-GUARD1',
+        fullName: 'Dr. Guard Test',
+        email: 'guard.doc@clinic.test',
+        status: 'pending',
+        submittedAt: new Date().toISOString(),
+      }),
+    );
+
+    const accountBody = {
+      id: 'NC-DOC-GUARD1',
+      applicationId: 'DOC-REQ-GUARD1',
+      name: 'Dr. Guard Test',
+      email: 'guard.doc@clinic.test',
+      password: 'TempPassword@123',
+    };
+
+    // Unauthenticated callers are rejected with 401.
+    await request(app).get('/api/doctor-registry/applications').expect(401);
+    await request(app).post('/api/doctor-registry/accounts').send(accountBody).expect(401);
+    await request(app).post('/api/doctor-registry/applications/DOC-REQ-GUARD1/reject').expect(401);
+
+    // Unverified-MFA admin session is treated as unauthenticated (401).
+    await request(app).get('/api/doctor-registry/applications').set('Cookie', unverifiedAdminCookie).expect(401);
+
+    // Non-admin roles (PATIENT / DOCTOR) are rejected with 403.
+    await request(app).get('/api/doctor-registry/applications').set('Cookie', patientCookie).expect(403);
+    await request(app).post('/api/doctor-registry/accounts').set('Cookie', patientCookie).send(accountBody).expect(403);
+    await request(app).post('/api/doctor-registry/applications/DOC-REQ-GUARD1/reject').set('Cookie', doctorCookie).expect(403);
+
+    // Public directory remains accessible without authentication.
+    await request(app).get('/api/doctor-registry/public').expect(200);
+
+    // Verified ADMIN session succeeds on list, approve, and reject routes.
+    const appsRes = await request(app)
+      .get('/api/doctor-registry/applications')
+      .set('Cookie', adminCookie)
+      .expect(200);
+    expect(appsRes.body.applications).toHaveLength(1);
+
+    await request(app)
+      .post('/api/doctor-registry/accounts')
+      .set('Cookie', adminCookie)
+      .send(accountBody)
+      .expect(201);
+
+    await request(app)
+      .post('/api/doctor-registry/applications/DOC-REQ-GUARD1/reject')
+      .set('Cookie', adminCookie)
+      .expect(200);
+    const updatedApp = JSON.parse(platformSettingStore.get('doctor-registry:app:DOC-REQ-GUARD1')!);
+    expect(updatedApp.status).toBe('rejected');
   });
 });

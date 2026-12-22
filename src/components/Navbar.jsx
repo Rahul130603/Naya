@@ -34,10 +34,15 @@ export default function Navbar({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   useEffect(() => { setMobileMenuOpen(false); setCityDropdownOpen(false); }, [location.pathname]);
   useEffect(() => {
-    const closeMenu = event => { if (event.key === 'Escape') setMobileMenuOpen(false); };
-    if (mobileMenuOpen) window.addEventListener('keydown', closeMenu);
-    return () => window.removeEventListener('keydown', closeMenu);
-  }, [mobileMenuOpen]);
+    const handleEscape = (event) => {
+      if (event.key === 'Escape') {
+        setMobileMenuOpen(false);
+        setCityDropdownOpen(false);
+      }
+    };
+    if (mobileMenuOpen || cityDropdownOpen) window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
+  }, [mobileMenuOpen, cityDropdownOpen]);
 
   const navItems = [
     {
@@ -165,6 +170,10 @@ export default function Navbar({
             {/* City Selector Pill */}
             <div className="relative">
               <button
+                type="button"
+                aria-expanded={cityDropdownOpen}
+                aria-haspopup="listbox"
+                aria-label={`Select city, currently ${selectedCity}`}
                 onClick={() => setCityDropdownOpen(!cityDropdownOpen)}
                 className="flex items-center space-x-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-white px-3 2xl:px-3.5 py-2 text-xs font-semibold text-slate-800 hover:border-slate-300 hover:bg-slate-50 transition shadow-sm"
               >
@@ -238,10 +247,10 @@ export default function Navbar({
                   <div className={`w-6 h-6 rounded-full text-white flex items-center justify-center font-bold text-xs shadow-xs ${
                     user.role === 'doctor' ? 'bg-purple-600' : user.role === 'admin' ? 'bg-blue-600' : 'bg-[#16A34A]'
                   }`}>
-                    {user.name.charAt(0)}
+                    {(user.name || 'U').charAt(0)}
                   </div>
                   <div className="flex flex-col text-left">
-                    <span className="text-xs font-bold text-[#0B3B82] leading-none">{user.name}</span>
+                    <span className="text-xs font-bold text-[#0B3B82] leading-none">{user.name || 'Account'}</span>
                     <span className="text-[10px] text-emerald-700 font-semibold leading-none mt-0.5">
                       {user.role === 'doctor' ? 'Doctor Suite →' : user.role === 'admin' ? 'Admin Ops →' : 'Dashboard →'}
                     </span>
@@ -355,10 +364,10 @@ export default function Navbar({
                   <div className={`w-8 h-8 rounded-full text-white flex items-center justify-center font-bold text-xs ${
                     user.role === 'doctor' ? 'bg-purple-600' : user.role === 'admin' ? 'bg-blue-600' : 'bg-[#16A34A]'
                   }`}>
-                    {user.name.charAt(0)}
+                    {(user.name || 'U').charAt(0)}
                   </div>
                   <div>
-                    <p className="text-sm font-bold text-[#0B3B82]">{user.name}</p>
+                    <p className="text-sm font-bold text-[#0B3B82]">{user.name || 'Account'}</p>
                     <p className="text-xs text-emerald-700 font-semibold">
                       Open {user.role === 'doctor' ? 'Doctor Suite' : user.role === 'admin' ? 'Admin Ops' : 'Patient Dashboard'} →
                     </p>

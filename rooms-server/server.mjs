@@ -504,7 +504,16 @@ const server = createServer(async (req, res) => {
     const now = Date.now();
     const existing = room.participants[role];
     const stillFresh = existing && now - existing.lastSeen <= PRESENCE_TTL_MS;
-    if (!stillFresh) room.signals = [];
+    const otherRole = role === 'doctor' ? 'patient' : 'doctor';
+    const otherParticipant = room.participants[otherRole];
+    const otherFresh = Boolean(otherParticipant && now - otherParticipant.lastSeen <= PRESENCE_TTL_MS);
+    if (!stillFresh) {
+      room.signals = otherFresh ? room.signals.filter((signal) => signal.from !== role) : [];
+      if (room.status === 'completed' && !otherFresh) {
+        room.status = 'waiting';
+        room.completedAt = null;
+      }
+    }
 
     room.participants[role] = {
       name: name || existing?.name || role,
@@ -522,7 +531,7 @@ const server = createServer(async (req, res) => {
       return;
     }
     room.participants[body.role] = null;
-    room.signals = room.signals.filter((signal) => signal.from === body.role);
+    room.signals = room.signals.filter((signal) => signal.from !== body.role);
     room.lastActivity = Date.now();
     json(res, 200, { room: snapshot(room) });
     return;

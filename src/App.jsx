@@ -1,5 +1,5 @@
 import React, { useState, lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, Routes, Route, useLocation } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import ScrollToTop from './components/ScrollToTop';
@@ -19,6 +19,7 @@ import PrivacyStandardsPage from './pages/PrivacyStandardsPage';
 import ForSexologistsPage from './pages/ForSexologistsPage';
 import AboutPage from './pages/AboutPage';
 import ContactPage from './pages/ContactPage';
+import NotFoundPage from './pages/NotFoundPage';
 import PatientLoginPage from './pages/PatientLoginPage';
 import DoctorRegisterPage from './pages/DoctorRegisterPage';
 import PatientDashboardPage from './pages/PatientDashboardPage';
@@ -46,7 +47,7 @@ function WebsiteApp() {
   const location = useLocation();
   usePageSeo(location.pathname);
   const isDashboard = location.pathname.includes('dashboard');
-  const isAuthPage = /^\/(login|patient-login|doctor-login|admin-login|doctor-register|doctor\/register)/.test(location.pathname);
+  const isAuthPage = /^\/(login|patient-login|doctor-login|admin-login|doctor-register|doctor\/register|forgot-password|reset-password|verify-email)/.test(location.pathname);
   const showMobileTabBar = !isDashboard && !isAuthPage;
   const [selectedCity, setSelectedCity] = useState('Chennai');
   const [selectedSpecialty, setSelectedSpecialty] = useState('All');
@@ -144,10 +145,11 @@ function WebsiteApp() {
     setAppointments(prev => prev.filter(app => app.id !== id));
   };
 
-  // Full-screen dedicated route for Naya AI Chat
-  if (location.pathname.startsWith('/ai')) {
+  // Full-screen dedicated portal routes (Naya AI, password recovery, email verification & legal)
+  if (/^\/(ai|forgot-password|reset-password|verify-email|legal)(\/|$)/.test(location.pathname)) {
+    const label = location.pathname.startsWith('/ai') ? 'Loading Naya AI…' : 'Loading secure portal…';
     return (
-      <Suspense fallback={<div className="min-h-screen grid place-items-center bg-slate-50 font-bold text-[#0B3B82]">Loading Naya AI…</div>}>
+      <Suspense fallback={<div className="min-h-screen grid place-items-center bg-slate-50 font-bold text-[#0B3B82]">{label}</div>}>
         <PortalApp />
       </Suspense>
     );
@@ -156,6 +158,14 @@ function WebsiteApp() {
   return (
     <div className={`min-h-screen flex flex-col bg-slate-50 font-sans selection:bg-brand-green/20 selection:text-brand-green-dark ${showMobileTabBar ? 'pb-16 md:pb-0' : ''}`}>
       {/* Global Navigation - hidden on all dashboard portals */}
+      {!isDashboard && (
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-full focus:bg-[#0B3B82] focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-white focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-emerald-400"
+        >
+          Skip to main content
+        </a>
+      )}
       {!isDashboard && (
         <Navbar
           selectedCity={selectedCity}
@@ -170,7 +180,7 @@ function WebsiteApp() {
       )}
 
       {/* Dedicated Route Pages (Practo Style Navigation) */}
-      <main className="flex-1">
+      <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
         <Routes>
           <Route 
             path="/" 
@@ -297,6 +307,8 @@ function WebsiteApp() {
             path="/doctor/register"
             element={<DoctorRegisterPage />}
           />
+          <Route path="/doctor/login" element={<Navigate to="/doctor-login" replace />} />
+          <Route path="/admin/login" element={<Navigate to="/admin-login" replace />} />
           <Route 
             path="/admin-login" 
             element={
@@ -404,6 +416,7 @@ function WebsiteApp() {
               />
             } 
           />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
 
@@ -449,7 +462,7 @@ function WebsiteApp() {
       <AuthModal
         isOpen={isAuthModalOpen}
         onClose={() => setIsAuthModalOpen(false)}
-        onLoginSuccess={(u) => setUser(u)}
+        onLoginSuccess={handleLoginSuccess}
       />
 
       <DoctorOnboardingModal

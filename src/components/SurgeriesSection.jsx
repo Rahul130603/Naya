@@ -19,7 +19,8 @@ import confetti from 'canvas-confetti';
 import MagneticButton from './ui/MagneticButton';
 import ShinyText from './ui/ShinyText';
 
-export default function SurgeriesSection({ selectedCity }) {
+export default function SurgeriesSection({ selectedCity, headingTag = 'h2' }) {
+  const HeadingTag = headingTag;
   const [selectedSurgery, setSelectedSurgery] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [patientName, setPatientName] = useState('');
@@ -59,9 +60,9 @@ export default function SurgeriesSection({ selectedCity }) {
               <ShinyText text="Nayacura Care • Clinical Intimate Procedures" className="text-xs uppercase tracking-wider" />
             </span>
             
-            <h2 className="text-3xl sm:text-4xl font-extrabold mt-3.5 tracking-tight text-[#0B3B82]">
+            <HeadingTag className="text-3xl sm:text-4xl font-extrabold mt-3.5 tracking-tight text-[#0B3B82]">
               Painless, Minimally Invasive & Discreet Procedures
-            </h2>
+            </HeadingTag>
             
             <p className="mt-2.5 text-slate-700 font-semibold text-sm sm:text-base leading-relaxed">
               From modern ZSR laser circumcision to non-invasive acoustic shockwave therapy for ED and vaginismus interventions, experience world-class intimate surgery with total confidentiality.

@@ -117,7 +117,7 @@ export const DOCTORS = [
     clinicAddress: '55, LB Road, Near Adyar Signal, Chennai',
     fee: 750,
     videoFee: 550,
-    photo: 'https://images.unsplash.com/photo-1594824813579-43c3d52033c4?auto=format&fit=crop&q=80&w=400',
+    photo: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160"><rect width="160" height="160" fill="#E8F5EC"/><text x="80" y="100" font-family="Inter, system-ui, sans-serif" font-size="56" font-weight="700" fill="#15803D" text-anchor="middle">MN</text></svg>')}`,
     languages: ['Tamil', 'English', 'Malayalam'],
     about: 'Dr. Meera Nambiar provides compassionate, stigma-free sexual healthcare for women. Expert in treating vaginismus (involuntary pelvic tightening), dyspareunia (painful sex), post-pregnancy loss of intimacy, and hormonal sexual dysfunction.',
     services: ['Vaginismus Therapy & Dilator Guidance', 'Female Hypoactive Sexual Desire Treatment', 'Post-Partum Intimacy Rehabilitation', 'PCOS & Hormonal Libido Optimization'],
@@ -344,7 +344,7 @@ export const TREATMENTS_STORE = [
     discount: '38% OFF',
     packageInfo: 'Requires Free Doctor Consultation • 10 Tablets',
     discreetPack: true,
-    image: 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&q=80&w=400',
+    image: '/products/ed-solution-pack.jpg',
     desc: 'PDE-5 inhibitor that increases blood flow to the penile chambers for firm, sustained erections lasting up to 36 hours.'
   },
   {
@@ -356,7 +356,7 @@ export const TREATMENTS_STORE = [
     discount: '44% OFF',
     packageInfo: 'Metered Dose Spray • 100+ Sprays',
     discreetPack: true,
-    image: 'https://images.unsplash.com/photo-1556228720-195a672e8a03?auto=format&fit=crop&q=80&w=400',
+    image: '/products/pro-delay-spray.jpg',
     desc: 'Clinically calibrated desensitizing spray that delays ejaculation by 15-25 minutes without transferring numbness to your partner.'
   },
   {
@@ -368,7 +368,7 @@ export const TREATMENTS_STORE = [
     discount: '46% OFF',
     packageInfo: '20g Pure Resin with Brass Spoon',
     discreetPack: true,
-    image: 'https://images.unsplash.com/photo-1615485290382-441e4d049cb5?auto=format&fit=crop&q=80&w=400',
+    image: '/products/himalayan-shilajit-resin.jpg',
     desc: 'Purified high-altitude Himalayan shilajit rich in 84+ minerals that boosts natural free testosterone, energy, and endurance.'
   },
   {
@@ -380,7 +380,7 @@ export const TREATMENTS_STORE = [
     discount: '43% OFF',
     packageInfo: '100ml Pump Bottle • 100% Water Based',
     discreetPack: true,
-    image: 'https://images.unsplash.com/photo-1556228722-d0b5de741b4b?auto=format&fit=crop&q=80&w=400',
+    image: '/products/intimate-silk-gel.jpg',
     desc: 'Natural aloe vera & hyaluronic acid formula that eliminates friction, moisturizes delicate tissues, and heightens pleasure.'
   },
   {
@@ -392,7 +392,7 @@ export const TREATMENTS_STORE = [
     discount: '45% OFF',
     packageInfo: '60 Veg Capsules • 100% Ayurvedic',
     discreetPack: true,
-    image: 'https://images.unsplash.com/photo-1584017911766-d451b3d0e843?auto=format&fit=crop&q=80&w=400',
+    image: '/products/ashwagandha-capsules.jpg',
     desc: 'Full-spectrum standardized root extract that reduces cortisol by 28% and enhances vigor and desire in both men and women.'
   },
   {
@@ -404,7 +404,7 @@ export const TREATMENTS_STORE = [
     discount: '40% OFF',
     packageInfo: '120ml Foaming Wash • Soap-free pH 5.5',
     discreetPack: true,
-    image: 'https://images.unsplash.com/photo-1576426863848-c21f53c60b19?auto=format&fit=crop&q=80&w=400',
+    image: '/products/intimate-hygiene-foam.jpg',
     desc: 'Sulfate-free formulation that prevents bacterial and fungal buildup, balanitis irritation, and unpleasant intimate odor.'
   }
 ];

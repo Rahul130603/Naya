@@ -8,7 +8,7 @@ import { Seo } from '@/components/Seo';
 export default function ForgotPassword() {
   const [params] = useSearchParams();
   const clinician = params.get('portal') === 'doctor';
-  const signIn = clinician ? '/doctor/login' : params.get('portal') === 'admin' ? '/admin/login' : '/login';
+  const signIn = clinician ? '/doctor-login' : params.get('portal') === 'admin' ? '/admin-login' : '/login';
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,12 +50,11 @@ export default function ForgotPassword() {
               If an account exists for that address, a reset link has been sent. For security, we do
               not confirm whether an account exists.
             </p>
-            {!clinician && <div className="mt-4 rounded-xl border border-white/[0.08] bg-white/[0.025] p-4">
+            <div className="mt-4 rounded-xl border border-white/[0.08] bg-white/[0.025] p-4">
               <p className="font-body text-[10px] leading-relaxed text-mauve">
-                <strong className="text-ivory">Check your inbox:</strong> the reset link is
-                printed in the API terminal. Email delivery requires the SMTP environment variables.
+                <strong className="text-ivory">Check your inbox &amp; spam folder:</strong> the reset link expires in 30 minutes and can be used once.
               </p>
-            </div>}
+            </div>
             <Link
               to={signIn}
               className="mt-6 inline-flex items-center gap-2 font-sans text-[11px] font-semibold text-lavender hover:text-rose"

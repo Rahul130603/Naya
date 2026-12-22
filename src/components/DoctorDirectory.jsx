@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { 
   Clock, 
   Calendar, 
@@ -56,15 +57,43 @@ const initialsAvatar = (name = '') => {
   return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
 };
 
+const resolveSpecialtyParam = (rawValue, specialties = SPECIALTIES) => {
+  const trimmed = String(rawValue || '').trim();
+  if (!trimmed || normalizeText(trimmed) === 'all') return 'All';
+  const normalized = normalizeText(trimmed);
+  const exact = specialties.find((spec) => normalizeText(spec.name) === normalized);
+  return exact ? exact.name : trimmed;
+};
+
 export default function DoctorDirectory({ 
   selectedCity, 
   selectedSpecialty, 
   setSelectedSpecialty,
   onBookAppointment,
-  onStartVideoConsult
+  onStartVideoConsult,
+  headingTag = 'h1',
 }) {
+  const HeadingTag = headingTag;
+  const [searchParams, setSearchParams] = useSearchParams();
+  const specialtyParam = searchParams.get('specialty');
   const [filterAvailability, setFilterAvailability] = useState('all'); // all | today | tomorrow
   const [sortBy, setSortBy] = useState('rating'); // rating | experience | fee
+
+  useEffect(() => {
+    if (specialtyParam === null) return;
+    setSelectedSpecialty(resolveSpecialtyParam(specialtyParam));
+  }, [specialtyParam, setSelectedSpecialty]);
+
+  const handleSpecialtyChange = (nextSpecialty) => {
+    setSelectedSpecialty(nextSpecialty);
+    const nextParams = new URLSearchParams(searchParams);
+    if (!nextSpecialty || nextSpecialty === 'All') {
+      nextParams.delete('specialty');
+    } else {
+      nextParams.set('specialty', nextSpecialty);
+    }
+    setSearchParams(nextParams, { replace: true });
+  };
 
   // Approved clinicians live in the local registry & shared backend registry.
   const [registryVersion, setRegistryVersion] = useState(0);
@@ -219,9 +248,9 @@ export default function DoctorDirectory({
               <ShinyText text="100% Confidential & Judgment-Free Specialists" className="text-xs uppercase tracking-wider" />
             </span>
             
-            <h1 className="text-3xl sm:text-4xl font-extrabold mt-3.5 tracking-tight text-[#0B3B82]">
+            <HeadingTag className="text-3xl sm:text-4xl font-extrabold mt-3.5 tracking-tight text-[#0B3B82]">
               Top Sexologists & Sexual Wellness Doctors in {selectedCity}
-            </h1>
+            </HeadingTag>
             
             <p className="mt-2.5 text-slate-700 font-semibold text-sm sm:text-base leading-relaxed">
               Consult verified European Board &amp; MCI certified sexologists online via confidential video or audio call with zero waiting time.
@@ -251,7 +280,7 @@ export default function DoctorDirectory({
         <div className="mb-8 overflow-x-auto pb-2 scrollbar-none">
           <div className="flex items-center gap-2.5 min-w-max">
             <button
-              onClick={() => setSelectedSpecialty('All')}
+              onClick={() => handleSpecialtyChange('All')}
               className={`px-4 py-2 rounded-full text-xs font-bold transition shadow-sm ${
                 !selectedSpecialty || selectedSpecialty === 'All'
                   ? 'bg-brand-navy text-white shadow-md'
@@ -265,7 +294,7 @@ export default function DoctorDirectory({
               return (
                 <button
                   key={spec.id}
-                  onClick={() => setSelectedSpecialty(isSelected ? 'All' : spec.name)}
+                  onClick={() => handleSpecialtyChange(isSelected ? 'All' : spec.name)}
                   className={`px-4 py-2 rounded-full text-xs font-bold transition shadow-sm flex items-center gap-1.5 ${
                     isSelected
                       ? 'bg-brand-green text-white shadow-md'
@@ -334,7 +363,7 @@ export default function DoctorDirectory({
             <p className="text-sm text-slate-500 mt-1">Try resetting the specialty or availability filters.</p>
             <button
               onClick={() => {
-                setSelectedSpecialty('All');
+                handleSpecialtyChange('All');
                 setFilterAvailability('all');
               }}
               className="mt-4 px-5 py-2 rounded-full bg-brand-navy text-white text-xs font-bold hover:bg-brand-navy-dark transition"

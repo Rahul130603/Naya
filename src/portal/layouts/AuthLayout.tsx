@@ -6,7 +6,7 @@ export function AuthLayout() {
   const { pathname } = useLocation();
   const wide = pathname === '/doctor/register';
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50">
+    <div className="flex h-full min-h-full flex-col overflow-y-auto bg-slate-50">
       <RouteEffects />
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-4 px-5 sm:px-8">

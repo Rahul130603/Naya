@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { performance } from 'node:perf_hooks';
 import { z } from 'zod/v3';
 import { prisma } from '../config/prisma';
+import { requireAuth, requireRole } from '../middleware/auth';
 import { authLimiter, formLimiter } from '../middleware/rateLimit';
 import {
   ensureMinimumDuration,
@@ -10,6 +11,7 @@ import {
   timingSafeTextEqual,
   verifyPasswordConstantTime,
 } from '../services/passwords';
+import { audit } from '../utils/audit';
 import { asyncHandler, validate } from '../utils/http';
 
 const GENERIC_LOGIN_ERROR = 'Email or password is incorrect.';
@@ -257,6 +259,8 @@ doctorRegistryRouter.get(
 
 doctorRegistryRouter.get(
   '/doctor-registry/applications',
+  requireAuth,
+  requireRole('ADMIN'),
   asyncHandler(async (_req, res) => {
     const rows = await prisma.platformSetting.findMany({
       where: { key: { startsWith: APP_PREFIX } },
@@ -296,6 +300,7 @@ doctorRegistryRouter.get(
 
 doctorRegistryRouter.post(
   '/doctor-registry/applications',
+  formLimiter,
   validate(applicationSchema),
   asyncHandler(async (req, res) => {
     const input = req.body as z.infer<typeof applicationSchema>;
@@ -327,6 +332,7 @@ doctorRegistryRouter.post(
 
 doctorRegistryRouter.post(
   '/patient-registry/accounts',
+  formLimiter,
   validate(patientAccountSchema),
   asyncHandler(async (req, res) => {
     const input = req.body as z.infer<typeof patientAccountSchema>;
@@ -358,6 +364,8 @@ doctorRegistryRouter.post(
 
 doctorRegistryRouter.post(
   '/doctor-registry/accounts',
+  requireAuth,
+  requireRole('ADMIN'),
   validate(accountSchema),
   asyncHandler(async (req, res) => {
     const { password: rawPassword, ...rest } = req.body as z.infer<typeof accountSchema>;
@@ -395,12 +403,23 @@ doctorRegistryRouter.post(
       }
     }
 
+    await audit({
+      req,
+      actorId: req.user?.id,
+      actorRole: 'ADMIN',
+      action: 'DOCTOR_REGISTRY_APPROVED',
+      entityType: 'PlatformSetting',
+      entityId: rest.id,
+    });
+
     res.status(201).json({ doctor: toPublicDoctor(payload) });
   }),
 );
 
 doctorRegistryRouter.post(
   '/doctor-registry/applications/:id/reject',
+  requireAuth,
+  requireRole('ADMIN'),
   asyncHandler(async (req, res) => {
     const appKey = `${APP_PREFIX}${req.params.id}`;
     const existing = await prisma.platformSetting.findUnique({ where: { key: appKey } });
@@ -419,6 +438,14 @@ doctorRegistryRouter.post(
         });
       }
     }
+    await audit({
+      req,
+      actorId: req.user?.id,
+      actorRole: 'ADMIN',
+      action: 'DOCTOR_REGISTRY_REJECTED',
+      entityType: 'PlatformSetting',
+      entityId: req.params.id,
+    });
     res.json({ ok: true });
   }),
 );
@@ -643,3 +670,97 @@ doctorRegistryRouter.post(
     res.json({ ok: true, id: accountId, message: 'Password updated successfully.' });
   }),
 );
+
+const RESET_TOKEN_PREFIX = 'registry-reset:';
+
+type RegistryResetTarget = {
+  accountKey: string;
+  email: string;
+  role: 'doctor' | 'patient';
+};
+
+export async function findRegistryAccountByEmail(email: string): Promise<RegistryResetTarget | null> {
+  const normalized = email.trim().toLowerCase();
+  const [doctorRows, patientRows] = await Promise.all([
+    prisma.platformSetting.findMany({ where: { key: { startsWith: ACC_PREFIX } } }),
+    prisma.platformSetting.findMany({ where: { key: { startsWith: PATIENT_ACC_PREFIX } } }),
+  ]);
+
+  for (const row of doctorRows) {
+    const parsed = parseJson<Record<string, unknown>>(row.value);
+    if (String(parsed?.email || '').trim().toLowerCase() === normalized) {
+      return { accountKey: row.key, email: normalized, role: 'doctor' };
+    }
+  }
+  for (const row of patientRows) {
+    const parsed = parseJson<Record<string, unknown>>(row.value);
+    if (String(parsed?.email || '').trim().toLowerCase() === normalized) {
+      return { accountKey: row.key, email: normalized, role: 'patient' };
+    }
+  }
+  return null;
+}
+
+export async function createRegistryPasswordResetToken(
+  target: RegistryResetTarget,
+  tokenHash: string,
+  expiresAt: Date,
+): Promise<void> {
+  await prisma.platformSetting.upsert({
+    where: { key: `${RESET_TOKEN_PREFIX}${tokenHash}` },
+    create: {
+      key: `${RESET_TOKEN_PREFIX}${tokenHash}`,
+      value: JSON.stringify({
+        ...target,
+        expiresAt: expiresAt.toISOString(),
+        createdAt: new Date().toISOString(),
+      }),
+    },
+    update: {
+      value: JSON.stringify({
+        ...target,
+        expiresAt: expiresAt.toISOString(),
+        createdAt: new Date().toISOString(),
+      }),
+    },
+  });
+}
+
+export async function consumeRegistryPasswordResetToken(
+  tokenHash: string,
+  passwordHash: string,
+): Promise<RegistryResetTarget | null> {
+  const tokenKey = `${RESET_TOKEN_PREFIX}${tokenHash}`;
+  const tokenRow = await prisma.platformSetting.findUnique({ where: { key: tokenKey } });
+  if (!tokenRow) return null;
+  const tokenData = parseJson<RegistryResetTarget & { expiresAt?: string }>(tokenRow.value);
+  if (!tokenData?.accountKey || !tokenData.expiresAt || new Date(tokenData.expiresAt) <= new Date()) {
+    await prisma.platformSetting.deleteMany({ where: { key: tokenKey } });
+    return null;
+  }
+
+  const accountRow = await prisma.platformSetting.findUnique({ where: { key: tokenData.accountKey } });
+  if (!accountRow) {
+    await prisma.platformSetting.deleteMany({ where: { key: tokenKey } });
+    return null;
+  }
+  const account = parseJson<Record<string, unknown>>(accountRow.value);
+  if (!account) return null;
+
+  const updated: Record<string, unknown> = {
+    ...account,
+    passwordHash,
+    passwordUpdatedAt: new Date().toISOString(),
+  };
+  delete updated.password;
+
+  await prisma.$transaction([
+    prisma.platformSetting.update({
+      where: { key: tokenData.accountKey },
+      data: { value: JSON.stringify(updated) },
+    }),
+    prisma.platformSetting.delete({ where: { key: tokenKey } }),
+  ]);
+
+  return { accountKey: tokenData.accountKey, email: tokenData.email, role: tokenData.role };
+}

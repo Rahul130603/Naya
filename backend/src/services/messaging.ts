@@ -415,3 +415,28 @@ export async function sendBookingNotifications(
 
   return { phone, sms, whatsapp };
 }
+
+export async function sendDirectNotification(input: {
+  to: string;
+  smsBody: string;
+  whatsappBody?: string;
+}): Promise<BookingNotificationOutcome> {
+  const phone = normalizePhone(input.to);
+  if (!phone) {
+    const invalid: NotificationResult = {
+      channel: 'SMS',
+      delivered: false,
+      mode: 'failed',
+      reason: 'INVALID_PHONE',
+    };
+    return { phone: null, sms: invalid, whatsapp: { ...invalid, channel: 'WHATSAPP' } };
+  }
+  const waBody = input.whatsappBody || input.smsBody;
+  const [sms, whatsapp] = await Promise.all([
+    env.fast2smsConfigured
+      ? deliverViaFast2Sms(phone, input.smsBody)
+      : deliverViaTwilio({ channel: 'SMS', to: phone, body: input.smsBody }),
+    deliverViaTwilio({ channel: 'WHATSAPP', to: phone, body: waBody }),
+  ]);
+  return { phone, sms, whatsapp };
+}

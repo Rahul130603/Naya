@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { BookOpen, Clock, Sparkles, UserCheck } from 'lucide-react';
 import { getDailyArticles } from '../data/articles';
 
-export default function HealthFeedSection() {
+export default function HealthFeedSection({ headingTag = 'h2' }) {
+  const HeadingTag = headingTag;
   const articles = getDailyArticles(10);
   return (
     <section className="py-14 bg-slate-50">
@@ -23,9 +24,9 @@ export default function HealthFeedSection() {
               Nayacura Health Feed
             </span>
             
-            <h2 className="text-3xl sm:text-4xl font-extrabold mt-3.5 tracking-tight text-[#0B3B82]">
+            <HeadingTag className="text-3xl sm:text-4xl font-extrabold mt-3.5 tracking-tight text-[#0B3B82]">
               Read Top Articles from Sexual Health Experts
-            </h2>
+            </HeadingTag>
             
             <p className="mt-2.5 text-slate-700 font-semibold text-sm sm:text-base leading-relaxed">
               Evidence-based intimate health knowledge verified by senior sexologists, urologists, and gynecologists.

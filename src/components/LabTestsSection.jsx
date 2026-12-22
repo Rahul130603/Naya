@@ -20,7 +20,8 @@ import confetti from 'canvas-confetti';
 import MagneticButton from './ui/MagneticButton';
 import ShinyText from './ui/ShinyText';
 
-export default function LabTestsSection({ selectedCity, onTestBooked }) {
+export default function LabTestsSection({ selectedCity, onTestBooked, headingTag = 'h2' }) {
+  const HeadingTag = headingTag;
   const [selectedPkg, setSelectedPkg] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [patientName, setPatientName] = useState('');
@@ -79,9 +80,9 @@ export default function LabTestsSection({ selectedCity, onTestBooked }) {
               <ShinyText text="100% Confidential & Anonymous Diagnostic Testing" className="text-xs uppercase tracking-wider" />
             </span>
             
-            <h2 className="text-3xl sm:text-4xl font-extrabold mt-3.5 tracking-tight text-[#0B3B82]">
+            <HeadingTag className="text-3xl sm:text-4xl font-extrabold mt-3.5 tracking-tight text-[#0B3B82]">
               Discreet At-Home Hormone & STI Testing
-            </h2>
+            </HeadingTag>
             
             <p className="mt-2.5 text-slate-700 font-semibold text-sm sm:text-base leading-relaxed">
               Testosterone, hormone panels, and complete STI screening in {selectedCity}. Samples collected in plain unbranded packaging with anonymous barcode tracking and 24-hour digital delivery.

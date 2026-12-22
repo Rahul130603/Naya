@@ -52,6 +52,21 @@ export default function HeroSection({
   const [isFocused, setIsFocused] = useState(false);
   const [headlineIndex, setHeadlineIndex] = useState(0);
 
+  // Close search dropdown on Escape regardless of which child control has focus.
+  useEffect(() => {
+    if (!isFocused) return undefined;
+    const handleEscape = (event) => {
+      if (event.key === 'Escape') {
+        setIsFocused(false);
+        if (document.activeElement instanceof HTMLElement && document.activeElement.tagName === 'INPUT') {
+          document.activeElement.blur();
+        }
+      }
+    };
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
+  }, [isFocused]);
+
   // Rotate the two-line hero headline like a short looping reel.
   useEffect(() => {
     const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
@@ -78,6 +93,36 @@ export default function HeroSection({
     sym.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     sym.specialty.toLowerCase().includes(searchQuery.toLowerCase())
   );
+
+  const hasSearchMatches =
+    filteredSymptoms.length > 0 ||
+    filteredSpecialties.length > 0 ||
+    filteredDoctors.length > 0;
+
+  const handleSearchSubmit = () => {
+    if (searchQuery.trim()) {
+      if (filteredSpecialties.length > 0) {
+        setIsFocused(false);
+        onSelectSpecialty(filteredSpecialties[0].name);
+        return;
+      }
+      if (filteredSymptoms.length > 0) {
+        setIsFocused(false);
+        onSelectSpecialty(filteredSymptoms[0].specialty);
+        return;
+      }
+      if (filteredDoctors.length > 0) {
+        setIsFocused(false);
+        onSelectSpecialty(filteredDoctors[0].specialty);
+        return;
+      }
+      // Keep the no-results panel open instead of navigating to an unfiltered directory.
+      setIsFocused(true);
+      return;
+    }
+    setIsFocused(false);
+    onNavigateToTab('home');
+  };
 
   return (
     <section className="relative overflow-hidden bg-gradient-to-b from-white via-white to-slate-50 pb-16">
@@ -170,7 +215,7 @@ export default function HeroSection({
 
         {/* Practo-Style Universal Search Bar for Sexual Health */}
         <div className="max-w-4xl mx-auto mb-12 relative z-30">
-          <div className="rounded-3xl bg-white p-2 sm:p-2.5 shadow-2xl border border-slate-200/90 flex flex-col md:flex-row items-center gap-2 transition-all focus-within:ring-4 focus-within:ring-brand-green/20">
+          <div className="relative z-30 rounded-3xl bg-white p-2 sm:p-2.5 shadow-2xl border border-slate-200/90 flex flex-col md:flex-row items-center gap-2 transition-all focus-within:ring-4 focus-within:ring-brand-green/20">
             
             {/* Location Indicator */}
             <div className="flex items-center gap-2.5 px-4 py-2.5 w-full md:w-56 border-b md:border-b-0 md:border-r border-slate-200 text-slate-700">
@@ -186,16 +231,27 @@ export default function HeroSection({
               <Search className="h-5 w-5 text-slate-400 mr-3 flex-shrink-0" />
               <input
                 type="text"
+                aria-label="Search sexual health concerns, specialties, or doctors"
                 placeholder="Search concerns (e.g. ED, Premature Ejaculation, Low Libido, Vaginismus, STIs)..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onFocus={() => setIsFocused(true)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    setIsFocused(false);
+                    e.currentTarget.blur();
+                  } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleSearchSubmit();
+                  }
+                }}
                 className="w-full text-sm sm:text-base font-medium text-slate-800 placeholder-slate-400 focus:outline-none bg-transparent"
               />
               {searchQuery && (
                 <button
+                  type="button"
                   onClick={() => setSearchQuery('')}
-                  className="text-xs text-slate-400 hover:text-slate-600 px-2 py-1"
+                  className="text-xs text-slate-500 hover:text-slate-700 px-2 py-1"
                 >
                   Clear
                 </button>
@@ -204,10 +260,7 @@ export default function HeroSection({
 
             {/* Search CTA */}
             <MagneticButton
-              onClick={() => {
-                onNavigateToTab('home');
-                setIsFocused(false);
-              }}
+              onClick={handleSearchSubmit}
               className="w-full md:w-auto px-8 py-3.5 rounded-2xl bg-brand-navy hover:bg-brand-navy-dark text-white font-bold text-sm flex items-center justify-center gap-2 transition shadow-md hover:shadow-glow-navy"
             >
               <span>Search</span>
@@ -222,30 +275,63 @@ export default function HeroSection({
                 className="fixed inset-0 z-20" 
                 onClick={() => setIsFocused(false)} 
               />
-              <div className="absolute left-0 right-0 mt-3 rounded-2xl bg-white border border-slate-200 shadow-2xl p-4 z-30 max-h-96 overflow-y-auto animate-slide-up">
+              <div className="absolute left-0 right-0 mt-3 rounded-2xl bg-white border border-slate-200 shadow-2xl p-4 z-40 max-h-96 overflow-y-auto animate-slide-up">
                 
-                {/* Popular Concerns */}
-                <div className="mb-4">
-                  <div className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2 flex items-center gap-1.5">
-                    <TrendingUp className="w-3.5 h-3.5 text-brand-green" />
-                    Common Sexual Health Concerns
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {filteredSymptoms.map((sym) => (
+                {!hasSearchMatches && (
+                  <div className="py-6 text-center">
+                    <p className="text-sm font-bold text-slate-800">
+                      No results found for &ldquo;{searchQuery.trim()}&rdquo;
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Try searching for ED, premature ejaculation, vaginismus, STI, or a specialist name.
+                    </p>
+                    <div className="mt-4 flex items-center justify-center gap-2">
                       <button
-                        key={sym.id}
-                        onClick={() => {
-                          setSearchQuery(sym.specialty);
-                          setIsFocused(false);
-                          onSelectSpecialty(sym.specialty);
-                        }}
-                        className="text-xs font-semibold px-3 py-1.5 rounded-full bg-slate-100 hover:bg-emerald-50 hover:text-brand-green border border-slate-200 transition"
+                        type="button"
+                        onClick={() => setSearchQuery('')}
+                        className="rounded-full border border-slate-200 px-4 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
                       >
-                        {sym.name}
+                        Clear search
                       </button>
-                    ))}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsFocused(false);
+                          onNavigateToTab('home');
+                        }}
+                        className="rounded-full bg-[#0B3B82] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#072658] transition"
+                      >
+                        Browse all specialists
+                      </button>
+                    </div>
                   </div>
-                </div>
+                )}
+
+                {/* Popular Concerns */}
+                {filteredSymptoms.length > 0 && (
+                  <div className="mb-4">
+                    <div className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2 flex items-center gap-1.5">
+                      <TrendingUp className="w-3.5 h-3.5 text-brand-green" />
+                      Common Sexual Health Concerns
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {filteredSymptoms.map((sym) => (
+                        <button
+                          key={sym.id}
+                          type="button"
+                          onClick={() => {
+                            setSearchQuery(sym.specialty);
+                            setIsFocused(false);
+                            onSelectSpecialty(sym.specialty);
+                          }}
+                          className="text-xs font-semibold px-3 py-1.5 rounded-full bg-slate-100 hover:bg-emerald-50 hover:text-brand-green border border-slate-200 transition"
+                        >
+                          {sym.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {/* Specialties */}
                 {filteredSpecialties.length > 0 && (

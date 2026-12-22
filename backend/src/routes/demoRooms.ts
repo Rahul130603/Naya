@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
+import { AccessToken, RoomServiceClient } from 'livekit-server-sdk';
 import { env } from '../config/env';
 import {
   sendDoctorApplicationReceived,
@@ -33,7 +34,7 @@ const rooms = new Map<string, Room>();
 
 const limiter = rateLimit({
   windowMs: 60 * 1000,
-  limit: 1200,
+  limit: 6000,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   skip: () => env.isTest,
@@ -138,6 +139,61 @@ demoRoomsRouter.post('/notify/doctor-approved', limiter, async (req, res) => {
   });
 });
 
+demoRoomsRouter.post('/:code/livekit-token', limiter, async (req, res) => {
+  const { code } = req.params;
+  const role = readRole(req.body?.role);
+  const name = String(req.body?.name ?? '').trim().slice(0, 80) || (role === 'doctor' ? 'Doctor' : 'Patient');
+  if (!ROOM_CODE.test(code) || !role) {
+    res.status(400).json({ available: false, message: 'Invalid room or role.' });
+    return;
+  }
+
+  if (!env.livekitConfigured) {
+    res.status(503).json({ available: false, message: 'LiveKit is not configured on the server.' });
+    return;
+  }
+
+  const roomName = code;
+  try {
+    const roomService = new RoomServiceClient(
+      env.LIVEKIT_URL as string,
+      env.LIVEKIT_API_KEY as string,
+      env.LIVEKIT_API_SECRET as string,
+    );
+    await roomService.createRoom({
+      name: roomName,
+      emptyTimeout: 10 * 60,
+      maxParticipants: 4,
+    }).catch(() => undefined);
+  } catch {
+    // Token issuance still works even if the room pre-create call fails.
+  }
+
+  const rawClientId = String(req.body?.clientId ?? '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24);
+  const identity = `${role}_${code}_${rawClientId || Date.now().toString(36)}`;
+  const token = new AccessToken(env.LIVEKIT_API_KEY as string, env.LIVEKIT_API_SECRET as string, {
+    identity,
+    name,
+    ttl: '2h',
+  });
+  token.addGrant({
+    room: roomName,
+    roomJoin: true,
+    canPublish: true,
+    canSubscribe: true,
+    canPublishData: true,
+  });
+
+  res.set('Cache-Control', 'no-store').json({
+    available: true,
+    provider: 'LIVEKIT',
+    url: env.LIVEKIT_URL,
+    token: await token.toJwt(),
+    roomName,
+    role,
+  });
+});
+
 demoRoomsRouter.get('/:code', limiter, (req, res) => {
   const { code } = req.params;
   if (!ROOM_CODE.test(code)) {
@@ -161,9 +217,19 @@ demoRoomsRouter.post('/:code/heartbeat', limiter, (req, res) => {
   const existing = room.participants[role];
   const stillFresh = existing && now - existing.lastSeen <= PRESENCE_TTL_MS;
 
+  const otherRole: Role = role === 'doctor' ? 'patient' : 'doctor';
+  const otherParticipant = room.participants[otherRole];
+  const otherFresh = Boolean(otherParticipant && now - otherParticipant.lastSeen <= PRESENCE_TTL_MS);
+
   if (!stillFresh) {
-    // A fresh join starts a new call: drop signals from the previous session.
-    room.signals = [];
+    // If the peer is already waiting, drop only this joining role's stale signals
+    // so the peer's pending offer/candidates are preserved. When the room is empty,
+    // reset everything for a fresh call session.
+    room.signals = otherFresh ? room.signals.filter((signal) => signal.from !== role) : [];
+    if (room.status === 'completed' && !otherFresh) {
+      room.status = 'waiting';
+      room.completedAt = null;
+    }
   }
 
   room.participants[role] = {
@@ -184,7 +250,7 @@ demoRoomsRouter.post('/:code/leave', limiter, (req, res) => {
   }
   const room = getRoom(code);
   room.participants[role] = null;
-  room.signals = room.signals.filter((signal) => signal.from === role);
+  room.signals = room.signals.filter((signal) => signal.from !== role);
   room.lastActivity = Date.now();
   res.json({ room: snapshot(room) });
 });

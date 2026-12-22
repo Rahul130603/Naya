@@ -4,7 +4,7 @@ import SurgeriesSection from '../components/SurgeriesSection';
 export default function ProceduresPage({ selectedCity }) {
   return (
     <div className="pt-4">
-      <SurgeriesSection selectedCity={selectedCity} />
+      <SurgeriesSection selectedCity={selectedCity} headingTag="h1" />
     </div>
   );
 }

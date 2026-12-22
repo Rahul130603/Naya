@@ -615,3 +615,78 @@ export async function sendSupportAcknowledgement(input: {
     html,
   );
 }
+
+export async function sendDoctorNewBookingEmail(input: {
+  to: string;
+  doctorName: string;
+  patientName: string;
+  reference: string;
+  when: string;
+  mode: 'IN_PERSON' | 'ONLINE';
+  roomCode: string;
+  dashboardUrl: string;
+}) {
+  const modeText = input.mode === 'ONLINE' ? 'Encrypted Video Consultation' : 'In-Clinic Consultation';
+  const html = renderBrandEmailCard({
+    badge: 'NEW CONSULTATION BOOKED',
+    titlePrefix: 'New Appointment ',
+    titleAccent: 'Assigned',
+    greeting: `Dear ${input.doctorName},`,
+    intro: `A patient has booked a consultation with you on Nayacura. Please review the details below and join the consultation room on time.`,
+    details: [
+      { label: 'Booking Reference', value: input.reference, accent: true },
+      { label: 'Patient', value: input.patientName },
+      { label: 'Scheduled Time', value: input.when },
+      { label: 'Consultation Mode', value: modeText },
+      ...(input.mode === 'ONLINE' ? [{ label: 'Room Code', value: `#${input.roomCode}`, accent: true }] : []),
+    ],
+    cta: { label: 'Open Doctor Dashboard', url: input.dashboardUrl },
+    showHeroDevices: false,
+    note: 'A 10-minute reminder will be sent to both you and the patient before the consultation starts.',
+  });
+  return send(
+    input.to,
+    `New booking ${input.reference} — ${input.patientName} (${input.when})`,
+    `Dear ${input.doctorName},\n\nNew consultation booked.\nRef: ${input.reference}\nPatient: ${input.patientName}\nWhen: ${input.when}\nMode: ${modeText}${input.mode === 'ONLINE' ? `\nRoom: #${input.roomCode}` : ''}\nDashboard: ${input.dashboardUrl}`,
+    'doctor_new_booking',
+    html,
+  );
+}
+
+export async function sendPreCallReminderEmail(input: {
+  to: string;
+  recipientName: string;
+  recipientRole: 'doctor' | 'patient';
+  otherPartyName: string;
+  reference: string;
+  when: string;
+  roomCode: string;
+  joinUrl: string;
+}) {
+  const isDoctor = input.recipientRole === 'doctor';
+  const html = renderBrandEmailCard({
+    badge: 'STARTS IN 10 MINUTES',
+    titlePrefix: 'Consultation ',
+    titleAccent: 'Reminder',
+    greeting: `Hello ${input.recipientName},`,
+    intro: isDoctor
+      ? `Your private video consultation with ${input.otherPartyName} starts in about 10 minutes. Please join your consultation room now.`
+      : `Your private video consultation with ${input.otherPartyName} starts in about 10 minutes. You can keep your camera off anytime inside the room.`,
+    details: [
+      { label: 'Booking Reference', value: input.reference },
+      { label: isDoctor ? 'Patient' : 'Specialist', value: input.otherPartyName },
+      { label: 'Scheduled Time', value: input.when },
+      { label: 'Consultation Room', value: `#${input.roomCode}`, accent: true },
+    ],
+    cta: { label: 'Join Video Room', url: input.joinUrl },
+    showHeroDevices: false,
+    note: 'Encrypted LiveKit HD room · Nothing is recorded · 100% Confidential.',
+  });
+  return send(
+    input.to,
+    `Reminder: Consultation starts in 10 minutes (#${input.roomCode})`,
+    `Hello ${input.recipientName},\n\nYour Nayacura consultation with ${input.otherPartyName} starts in about 10 minutes.\nRef: ${input.reference}\nWhen: ${input.when}\nRoom: #${input.roomCode}\nJoin: ${input.joinUrl}`,
+    'pre_call_reminder_10m',
+    html,
+  );
+}

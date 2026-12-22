@@ -36,9 +36,10 @@ import {
   UserRound,
   X,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Seo } from '@/components/Seo';
 import { api, streamAi, type AiSource, type ChatFocus, type ChatLanguage, type ChatMode } from '@/lib/api';
+import { consumeDrawerHandoff } from '../../lib/aiDrawer';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/ui/Toast';
@@ -174,13 +175,21 @@ function TypingDots() {
 export default function AI() {
   const { user } = useAuth();
   const { push } = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [initialHandoff] = useState(() => consumeDrawerHandoff());
 
   // Core state
-  const [messages, setMessages] = useState<ChatMessageUI[]>([]);
-  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<ChatMessageUI[]>(() => initialHandoff?.messages ?? []);
+  const [conversationId, setConversationId] = useState<string | null>(
+    () => searchParams.get('conversationId') || initialHandoff?.conversationId || null,
+  );
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
-  const [language, setLanguage] = useState<ChatLanguage>('en');
+  const [language, setLanguage] = useState<ChatLanguage>(() => {
+    const paramLang = searchParams.get('lang');
+    if (paramLang === 'ta' || paramLang === 'tanglish' || paramLang === 'en') return paramLang;
+    return initialHandoff?.language ?? 'en';
+  });
   const [selectedModel, setSelectedModel] = useState<ModelMode>('Naya Care');
   const [activeTab, setActiveTab] = useState<'chat' | 'task'>('chat');
 
@@ -197,7 +206,7 @@ export default function AI() {
   const [clearModalOpen, setClearModalOpen] = useState(false);
   const [safetyModalOpen, setSafetyModalOpen] = useState(false);
   const [libraryModalOpen, setLibraryModalOpen] = useState(false);
-  const [voiceModeOpen, setVoiceModeOpen] = useState(false);
+  const [voiceModeOpen, setVoiceModeOpen] = useState(() => searchParams.get('voice') === '1');
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<Record<string, 'up' | 'down'>>({});
@@ -211,6 +220,11 @@ export default function AI() {
   const recognitionRef = useRef<any>(null);
 
   const loadHistory = useCallback(async () => {
+    if (!user) {
+      setHistory([]);
+      setHistoryLoading(false);
+      return;
+    }
     setHistoryLoading(true);
     try {
       const data = await api<{ conversations: ConversationSummary[] }>('/ai/conversations');
@@ -220,7 +234,7 @@ export default function AI() {
     } finally {
       setHistoryLoading(false);
     }
-  }, []);
+  }, [user]);
 
   useEffect(() => {
     void loadHistory();
@@ -659,7 +673,7 @@ export default function AI() {
         <div className="relative z-0 flex min-w-0 flex-1 flex-col h-full min-h-0 overflow-hidden bg-gradient-to-b from-emerald-50/20 via-white to-slate-50">
           
           {/* Top Navbar */}
-          <header className="ai-mobile-header flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-slate-200 bg-white/90 backdrop-blur-md px-4 py-3 sm:px-8 shrink-0 shadow-2xs">
+          <header className="ai-mobile-header relative z-30 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-slate-200 bg-white/90 backdrop-blur-md px-4 py-3 sm:px-8 shrink-0 shadow-2xs">
             <div className="flex shrink-0 items-center gap-2 sm:gap-3">
               <button
                 type="button"
@@ -693,6 +707,8 @@ export default function AI() {
               <div className="relative">
                 <button
                   type="button"
+                  aria-expanded={modelDropdownOpen}
+                  aria-haspopup="listbox"
                   onClick={() => setModelDropdownOpen(!modelDropdownOpen)}
                   className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-800 hover:border-emerald-300 hover:bg-slate-50 transition-colors shadow-2xs"
                 >
@@ -702,7 +718,7 @@ export default function AI() {
                 </button>
 
                 {modelDropdownOpen && (
-                  <div className="absolute right-0 top-full mt-1.5 w-64 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl z-30">
+                  <div className="absolute right-0 top-full mt-1.5 w-64 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl z-50">
                     {(['Naya Care', 'Clinical Reason', 'Relationship Guide'] as ModelMode[]).map(
                       (mode) => (
                         <button
@@ -864,6 +880,7 @@ export default function AI() {
                     <button
                       type="submit"
                       disabled={!input.trim()}
+                      aria-label="Send message"
                       className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#16A34A] hover:bg-[#15803D] text-white shadow-md transition-all hover:scale-105 disabled:opacity-30 disabled:hover:scale-100 disabled:hover:bg-[#16A34A]"
                     >
                       <ArrowUp className="h-5 w-5 stroke-[2.5]" />
@@ -1239,7 +1256,14 @@ export default function AI() {
       {/* ================= VOICE MODE ================= */}
       <NayaVoiceMode
         isOpen={voiceModeOpen}
-        onClose={() => setVoiceModeOpen(false)}
+        onClose={() => {
+          setVoiceModeOpen(false);
+          if (searchParams.get('voice')) {
+            const next = new URLSearchParams(searchParams);
+            next.delete('voice');
+            setSearchParams(next, { replace: true });
+          }
+        }}
         language={language}
         onSendQuery={handleSendVoiceQuery}
       />

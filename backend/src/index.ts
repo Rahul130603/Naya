@@ -2,6 +2,7 @@ import { createApp } from './app';
 import { env } from './config/env';
 import { prisma } from './config/prisma';
 import { logger } from './utils/logger';
+import { startCallReminderScheduler } from './services/callReminders';
 
 const app = createApp();
 const server = app.listen(env.PORT, env.isProduction ? '0.0.0.0' : '127.0.0.1', () => {
@@ -19,8 +20,11 @@ const server = app.listen(env.PORT, env.isProduction ? '0.0.0.0' : '127.0.0.1', 
   console.log(`\n  Nayacura API · http://localhost:${env.PORT}/api/health\n`);
 });
 
+const stopReminderScheduler = startCallReminderScheduler();
+
 async function shutdown(signal: string) {
   logger.info('server.shutdown', { signal });
+  stopReminderScheduler();
   server.close(async () => {
     await prisma.$disconnect();
     process.exit(0);

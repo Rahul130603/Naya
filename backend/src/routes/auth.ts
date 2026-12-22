@@ -8,6 +8,11 @@ import {
 } from '../services/passwords';
 import { logger } from '../utils/logger';
 import { beginAdminMfa, completeAdminMfa } from '../services/adminMfa';
+import {
+  consumeRegistryPasswordResetToken,
+  createRegistryPasswordResetToken,
+  findRegistryAccountByEmail,
+} from './doctorRegistry';
 import { z as schemaZ } from 'zod/v3';
 import type { z } from 'zod/v3';
 import { prisma } from '../config/prisma';
@@ -324,6 +329,20 @@ authRouter.post(
           error: error instanceof Error ? error.message : String(error),
         });
       });
+    } else {
+      // Also support doctor/patient accounts stored in the shared PlatformSetting registry.
+      const registryAccount = await findRegistryAccountByEmail(email);
+      if (registryAccount) {
+        const rawToken = randomToken(32);
+        const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
+        await createRegistryPasswordResetToken(registryAccount, hashToken(rawToken), expiresAt);
+        const resetUrl = `${env.APP_URL}/reset-password?token=${rawToken}${registryAccount.role === 'doctor' ? '&portal=doctor' : ''}`;
+        void sendPasswordReset(registryAccount.email, resetUrl).catch((error) => {
+          logger.warn('auth.forgot_password_registry_mail_failed', {
+            error: error instanceof Error ? error.message : String(error),
+          });
+        });
+      }
     }
     await ensureMinimumDuration(startedAt);
     res.json({
@@ -339,10 +358,19 @@ authRouter.post(
   validate(resetPasswordSchema),
   asyncHandler(async (req, res) => {
     const { token, password } = req.body as { token: string; password: string };
+    const tokenHash = hashToken(token);
     const record = await prisma.passwordResetToken.findUnique({
-      where: { tokenHash: hashToken(token) },
+      where: { tokenHash },
       include: { user: { include: { doctor: true } } },
     });
+    if (!record) {
+      const passwordHash = await hashPassword(password);
+      const resetRegistry = await consumeRegistryPasswordResetToken(tokenHash, passwordHash);
+      if (resetRegistry) {
+        res.json({ message: 'Your password has been updated. Please sign in again.' });
+        return;
+      }
+    }
     if (!record || record.usedAt || record.expiresAt <= new Date() || record.user.deletedAt ||
       (record.user.role === 'DOCTOR' && (!record.user.doctor?.verified || record.user.doctor.status !== 'VERIFIED'))) {
       throw new AppError(

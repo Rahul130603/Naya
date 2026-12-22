@@ -30,7 +30,7 @@ export default function ResetPassword() {
   const clinician = params.get('portal') === 'doctor';
   const setup = clinician && params.get('setup') === '1';
   const admin = params.get('portal') === 'admin';
-  const signIn = clinician ? '/doctor/login' : admin ? '/admin/login' : '/login';
+  const signIn = clinician ? '/doctor-login' : admin ? '/admin-login' : '/login';
   const recovery = clinician ? '/forgot-password?portal=doctor' : admin ? '/forgot-password?portal=admin' : '/forgot-password';
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);

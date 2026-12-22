@@ -64,6 +64,7 @@ export default function VideoConsultPage({
         setSelectedSpecialty={setSelectedSpecialty}
         onBookAppointment={onBookAppointment}
         onStartVideoConsult={onStartVideoConsult}
+        headingTag="h2"
       />
     </div>
   );

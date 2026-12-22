@@ -8,6 +8,7 @@ const STORAGE_KEY = 'nayacura_video_rooms_v2';
 const LOCAL_EVENT = 'nayacura:video-room';
 const API_EVENT = 'nayacura:room-api';
 const POLL_MS = 1500;
+const API_RETRY_MS = 3_000;
 
 const EMPTY_ROOM = { doctor: null, patient: null };
 const hasWindow = () => typeof window !== 'undefined';
@@ -104,14 +105,14 @@ async function request(path, options) {
     });
   } catch {
     setApiOnline(false);
-    apiRetryAt = Date.now() + 15_000;
+    apiRetryAt = Date.now() + API_RETRY_MS;
     return null;
   }
 
   if (!response.ok) {
     // 404 / gateway errors usually mean the rooms service is not deployed.
     setApiOnline(false);
-    apiRetryAt = Date.now() + 15_000;
+    apiRetryAt = Date.now() + API_RETRY_MS;
     return null;
   }
 
@@ -120,7 +121,7 @@ async function request(path, options) {
     return await response.json();
   } catch {
     setApiOnline(false);
-    apiRetryAt = Date.now() + 15_000;
+    apiRetryAt = Date.now() + API_RETRY_MS;
     return null;
   }
 }
@@ -152,6 +153,7 @@ export async function leaveRoom(roomCode, role) {
   applyRoom(roomCode, { ...readCache(roomCode), [role]: null }, { force: true });
   await request(`/${encodeURIComponent(roomCode)}/leave`, {
     method: 'POST',
+    keepalive: true,
     body: JSON.stringify({ role }),
   });
 }
@@ -173,6 +175,29 @@ export async function sendSignal(roomCode, from, type, payload) {
 export async function fetchSignals(roomCode, role, after) {
   const data = await request(`/${encodeURIComponent(roomCode)}/signals?role=${role}&after=${after}`);
   return data?.signals ?? [];
+}
+
+/**
+ * Requests a LiveKit Cloud access token for a consultation room.
+ * Returns null without tripping the room presence circuit breaker if LiveKit
+ * is unconfigured (503) so the caller can fall back to WebRTC signaling.
+ */
+export async function fetchLiveKitToken(roomCode, role, name, clientId = '') {
+  if (!hasWindow()) return null;
+  try {
+    const response = await fetch(`${API_BASE}/${encodeURIComponent(roomCode)}/livekit-token`, {
+      method: 'POST',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role, name, clientId }),
+    });
+    if (!response.ok) return null;
+    const data = await response.json();
+    if (!data?.available || !data?.url || !data?.token) return null;
+    return data;
+  } catch {
+    return null;
+  }
 }
 
 /**

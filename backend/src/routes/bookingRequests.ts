@@ -14,6 +14,7 @@ import {
 import { audit } from '../utils/audit';
 import { recordActivity } from '../services/activity';
 import { sendBookingConfirmation } from '../services/mailer';
+import { notifyDoctorOfNewBooking } from '../services/callReminders';
 import { ValidationError } from '../utils/errors';
 
 export const bookingRequestsRouter = Router();
@@ -159,6 +160,15 @@ bookingRequestsRouter.post(
         email: Boolean(emailOutcome?.delivered),
       },
     });
+
+    // Immediately notify the chosen doctor (Email + SMS + WhatsApp where available).
+    void notifyDoctorOfNewBooking({
+      reference,
+      doctorName: input.doctorName,
+      patientName: input.fullName,
+      when: whenWithDuration,
+      mode: input.mode,
+    }).catch(() => undefined);
 
     const delivered = [
       outcome.sms.delivered ? 'SMS' : null,

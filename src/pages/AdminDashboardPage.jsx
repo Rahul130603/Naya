@@ -2,17 +2,21 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   HELLO_EMAIL,
-  approveApplication,
-  approveDirectDoctor,
+  approveApplicationWithSync,
+  approveDirectDoctorWithSync,
+  checkAdminSession,
   findAccountByEmail,
-  hydrateApplications,
+  hydrateApplicationsWithStatus,
   hydratePublicDoctors,
   listApplications,
   listMail,
   listPublicDoctors,
-  rejectApplication,
+  loginAdminConsole,
+  logoutSession,
+  rejectApplicationWithSync,
   sendApprovalEmails,
   subscribeRegistry,
+  verifyAdminMfa,
 } from '../lib/doctorRegistry';
 import { getDocument } from '../lib/documentStore';
 import AdminStoreCatalogSection from '../components/AdminStoreCatalogSection';
@@ -99,6 +103,10 @@ export default function AdminDashboardPage({ user, onLogout }) {
   const [outboxEmails, setOutboxEmails] = useState(() => listMail());
   const [activityItems, setActivityItems] = useState([]);
   const [activityState, setActivityState] = useState('idle');
+  const [adminSessionState, setAdminSessionState] = useState('checking');
+  const [adminAccount, setAdminAccount] = useState(null);
+  const [mfaState, setMfaState] = useState(null);
+  const [mfaCode, setMfaCode] = useState('');
   const [consoleEmail, setConsoleEmail] = useState('');
   const [consolePassword, setConsolePassword] = useState('');
   const [consoleError, setConsoleError] = useState('');
@@ -107,8 +115,9 @@ export default function AdminDashboardPage({ user, onLogout }) {
   const loadActivity = async () => {
     try {
       const response = await fetch('/api/admin/activity', { credentials: 'include' });
-      if (response.status === 401) {
+      if (response.status === 401 || response.status === 403) {
         setActivityState('unauthorized');
+        setAdminSessionState('unauthenticated');
         return;
       }
       if (!response.ok) throw new Error(String(response.status));
@@ -120,41 +129,55 @@ export default function AdminDashboardPage({ user, onLogout }) {
     }
   };
 
+  useEffect(() => {
+    let active = true;
+    const verify = async () => {
+      const session = await checkAdminSession();
+      if (!active) return;
+      if (session.authenticated) {
+        setAdminAccount(session.user);
+        setAdminSessionState('authenticated');
+      } else {
+        setAdminAccount(null);
+        setAdminSessionState('unauthenticated');
+      }
+    };
+    void verify();
+    return () => {
+      active = false;
+    };
+  }, [user?.email, user?.role]);
+
   const connectConsole = async (event) => {
     event.preventDefault();
     setConsoleBusy(true);
     setConsoleError('');
     try {
-      let token = document.cookie
-        .split('; ')
-        .find((row) => row.startsWith('nayacura_csrf='))
-        ?.split('=')[1];
-      if (!token) {
-        await fetch('/api/auth/csrf', { credentials: 'include' }).catch(() => null);
-        token = document.cookie
-          .split('; ')
-          .find((row) => row.startsWith('nayacura_csrf='))
-          ?.split('=')[1];
-      }
-      const response = await fetch('/api/auth/login', {
-        method: 'POST',
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { 'X-CSRF-Token': decodeURIComponent(token) } : {}),
-        },
-        body: JSON.stringify({
-          email: consoleEmail.trim(),
-          password: consolePassword,
-          role: 'ADMIN',
-          skipMfa: true,
-        }),
+      const result = await loginAdminConsole({
+        email: consoleEmail.trim(),
+        password: consolePassword,
       });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.message || 'Sign-in failed.');
+      if (result.status === 'mfa_required') {
+        setMfaState({
+          challenge: result.challenge,
+          enrollmentRequired: result.enrollmentRequired,
+          enrollment: result.enrollment,
+        });
+        setMfaCode('');
+        setConsolePassword('');
+        setAdminSessionState('mfa_required');
+        return;
+      }
+      if (result.status !== 'ok' || !result.user) {
+        throw new Error(result.message || 'Sign-in failed.');
+      }
       setConsolePassword('');
-      setActivityState('loading');
-      await loadActivity();
+      setAdminAccount(result.user);
+      setAdminSessionState('authenticated');
+      if (activeSection === 'activity') {
+        setActivityState('loading');
+        await loadActivity();
+      }
     } catch (error) {
       setConsoleError(error.message || 'Sign-in failed.');
     } finally {
@@ -162,16 +185,53 @@ export default function AdminDashboardPage({ user, onLogout }) {
     }
   };
 
+  const submitMfa = async (event) => {
+    event.preventDefault();
+    if (!mfaState?.challenge) return;
+    setConsoleBusy(true);
+    setConsoleError('');
+    try {
+      const result = await verifyAdminMfa({
+        challenge: mfaState.challenge,
+        code: mfaCode.trim(),
+      });
+      if (result.status !== 'ok' || !result.user) {
+        throw new Error(result.message || 'Invalid authenticator code.');
+      }
+      setMfaState(null);
+      setMfaCode('');
+      setAdminAccount(result.user);
+      setAdminSessionState('authenticated');
+    } catch (error) {
+      setConsoleError(error.message || 'Verification failed.');
+    } finally {
+      setConsoleBusy(false);
+    }
+  };
+
   // Live patient activity (bookings, store orders, consult requests).
   useEffect(() => {
-    if (activeSection !== 'activity') return;
+    if (activeSection !== 'activity' || adminSessionState !== 'authenticated') return;
     setActivityState('loading');
     void loadActivity();
-  }, [activeSection]);
+  }, [activeSection, adminSessionState]);
 
   useEffect(() => {
-    void hydrateApplications();
+    if (adminSessionState !== 'authenticated') return undefined;
+    let active = true;
+    void hydrateApplicationsWithStatus().then((res) => {
+      if (active && res.unauthorized) {
+        setAdminAccount(null);
+        setAdminSessionState('unauthenticated');
+      }
+    });
     void hydratePublicDoctors();
+    return () => {
+      active = false;
+    };
+  }, [adminSessionState]);
+
+  useEffect(() => {
     return subscribeRegistry(() => {
       setDoctorApplications(listApplications());
       setOutboxEmails(listMail());
@@ -321,39 +381,52 @@ export default function AdminDashboardPage({ user, onLogout }) {
     { id: 'SEC-LOG-9918', time: '07:00:00 AM', event: 'Vulnerability Port Scan (ISO 27001)', actor: 'Cloudflare Sentinel', ip: 'Edge Gateway', status: '0 Vulnerabilities' }
   ]);
 
-  const handleApproveDoctor = (doc) => {
-    const result = approveDirectDoctor(doc);
-    setPendingDoctors(pendingDoctors.filter(d => d.id !== doc.id));
-    setApprovedDoctors([{
-      id: result?.account?.id || doc.id,
+  const handleApproveDoctor = async (doc) => {
+    const result = await approveDirectDoctorWithSync(doc);
+    if (!result?.ok) {
+      if (result?.unauthorized) {
+        setAdminAccount(null);
+        setAdminSessionState('unauthenticated');
+      }
+      showAdminToast(result?.message || 'Admin session required to approve clinicians.');
+      return;
+    }
+    setPendingDoctors((current) => current.filter((d) => d.id !== doc.id));
+    setApprovedDoctors((current) => [{
+      id: result.account.id || doc.id,
       name: doc.name,
       regNo: doc.regNo,
       specialty: doc.specialty,
       status: 'VERIFIED & ACTIVE',
       consultsToday: 0,
       satisfaction: '100%'
-    }, ...approvedDoctors]);
+    }, ...current]);
     setSelectedDoctorForReview(null);
-    if (result) {
+    setOutboxEmails(listMail());
+    setCopiedCredential(false);
+    setCredentialResult({ account: result.account, mails: result.mails, delivery: 'sending' });
+    sendApprovalEmails(result.account, result.mails.map((m) => m.id)).then((status) => {
       setOutboxEmails(listMail());
-      setCopiedCredential(false);
-      setCredentialResult({ ...result, delivery: 'sending' });
-      sendApprovalEmails(result.account, result.mails.map((m) => m.id)).then((status) => {
-        setOutboxEmails(listMail());
-        setCredentialResult((current) => (
-          current && current.account?.id === result.account.id
-            ? { ...current, delivery: status.sent ? 'sent' : status.reason }
-            : current
-        ));
-      });
-    }
+      setCredentialResult((current) => (
+        current && current.account?.id === result.account.id
+          ? { ...current, delivery: status.sent ? 'sent' : status.reason }
+          : current
+      ));
+    });
     showAdminToast(`Approved ${doc.name} & sent User ID + password to ${doc.email} from ${HELLO_EMAIL}!`);
   };
 
-  const handleApproveApplication = (application) => {
+  const handleApproveApplication = async (application) => {
     setSelectedApplicationForReview(null);
-    const result = approveApplication(application.id);
-    if (!result) return;
+    const result = await approveApplicationWithSync(application.id);
+    if (!result?.ok) {
+      if (result?.unauthorized) {
+        setAdminAccount(null);
+        setAdminSessionState('unauthenticated');
+      }
+      showAdminToast(result?.message || 'Admin session required to approve applications.');
+      return;
+    }
     setDoctorApplications(listApplications());
     setOutboxEmails(listMail());
     setApprovedDoctors((current) => [{
@@ -366,7 +439,7 @@ export default function AdminDashboardPage({ user, onLogout }) {
       satisfaction: '100%'
     }, ...current]);
     setCopiedCredential(false);
-    setCredentialResult({ ...result, delivery: 'sending' });
+    setCredentialResult({ account: result.account, mails: result.mails, delivery: 'sending' });
     sendApprovalEmails(result.account, result.mails.map((m) => m.id)).then((status) => {
       setOutboxEmails(listMail());
       setCredentialResult((current) => (
@@ -378,9 +451,17 @@ export default function AdminDashboardPage({ user, onLogout }) {
     showAdminToast(`Approved ${result.account.name} & sending User ID (${result.account.id}) + password to ${result.account.email}!`);
   };
 
-  const handleRejectApplication = (application) => {
+  const handleRejectApplication = async (application) => {
     setSelectedApplicationForReview(null);
-    rejectApplication(application.id);
+    const result = await rejectApplicationWithSync(application.id);
+    if (!result?.ok) {
+      if (result?.unauthorized) {
+        setAdminAccount(null);
+        setAdminSessionState('unauthenticated');
+      }
+      showAdminToast(result?.message || 'Admin session required to reject applications.');
+      return;
+    }
     setDoctorApplications(listApplications());
     setAdminToast(`Application ${application.id} for ${application.fullName} was rejected.`);
     setTimeout(() => setAdminToast(null), 3500);
@@ -455,6 +536,142 @@ export default function AdminDashboardPage({ user, onLogout }) {
     { key: 'orders', label: 'Store Orders Ledger', icon: FileCheck },
     { key: 'activity', label: 'Patient Activity', icon: Activity },
   ];
+
+  if (adminSessionState === 'checking') {
+    return (
+      <div className="min-h-screen bg-[#F5F9FF] flex items-center justify-center p-6">
+        <div className="rounded-3xl border border-[#DCE7F6] bg-white px-8 py-6 text-center shadow-sm">
+          <RefreshCw className="mx-auto h-6 w-6 animate-spin text-[#0B3B82]" />
+          <p className="mt-3 text-sm font-bold text-[#0B3B82]">Verifying administrator session…</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (adminSessionState !== 'authenticated') {
+    return (
+      <div className="min-h-screen bg-[#F5F9FF] flex flex-col items-center justify-center p-4 sm:p-6">
+        <div className="w-full max-w-md rounded-3xl border border-[#DCE7F6] bg-white p-7 sm:p-8 shadow-xl shadow-slate-200/60">
+          <div className="flex items-center justify-between gap-3 pb-5 border-b border-slate-100">
+            <Link to="/" aria-label="Nayacura home">
+              <img src="/logo.png" alt="Nayacura" className="h-10 w-auto object-contain" />
+            </Link>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#0B3B82]">
+              <Lock className="h-3.5 w-3.5 text-[#16A34A]" />
+              <span>Admin Session Required</span>
+            </span>
+          </div>
+
+          <h1 className="mt-5 text-2xl font-extrabold tracking-tight text-[#0B3B82]">
+            {adminSessionState === 'mfa_required' ? 'Two-Factor Verification' : 'Administrator Sign In'}
+          </h1>
+          <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+            {adminSessionState === 'mfa_required'
+              ? 'Enter the 6-digit authenticator code to unlock clinician credentialing and platform controls.'
+              : 'Clinician applications, credential approvals, and live operations require a verified Admin session.'}
+          </p>
+
+          {adminSessionState === 'mfa_required' ? (
+            <form onSubmit={submitMfa} className="mt-6 space-y-4">
+              {mfaState?.enrollmentRequired && mfaState?.enrollment?.secret && (
+                <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">
+                  <p className="font-bold">Authenticator setup required</p>
+                  <p className="mt-1 break-all font-mono text-[11px]">Secret: {mfaState.enrollment.secret}</p>
+                </div>
+              )}
+              <div>
+                <label htmlFor="admin-mfa-code" className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                  6-Digit Authenticator Code
+                </label>
+                <input
+                  id="admin-mfa-code"
+                  type="text"
+                  inputMode="numeric"
+                  pattern="\d{6}"
+                  maxLength={6}
+                  required
+                  value={mfaCode}
+                  onChange={(e) => setMfaCode(e.target.value)}
+                  placeholder="000000"
+                  className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 font-mono text-base font-bold tracking-widest text-[#0B3B82] focus:border-[#16A34A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#16A34A]/20"
+                />
+              </div>
+              {consoleError && <p role="alert" className="text-xs font-bold text-red-600">{consoleError}</p>}
+              <button
+                type="submit"
+                disabled={consoleBusy}
+                className="w-full inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-[#0B3B82] px-5 py-3 text-sm font-bold text-white hover:bg-[#082B5E] disabled:opacity-60 transition"
+              >
+                {consoleBusy ? 'Verifying…' : 'Verify & Open Admin Console'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMfaState(null);
+                  setConsoleError('');
+                  setAdminSessionState('unauthenticated');
+                }}
+                className="w-full text-xs font-bold text-slate-500 hover:text-[#0B3B82]"
+              >
+                ← Back to sign in
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={connectConsole} className="mt-6 space-y-4">
+              <div>
+                <label htmlFor="admin-gate-email" className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                  Administrator Email
+                </label>
+                <input
+                  id="admin-gate-email"
+                  type="email"
+                  required
+                  value={consoleEmail}
+                  onChange={(e) => setConsoleEmail(e.target.value)}
+                  placeholder="admin@nayacura.demo"
+                  autoComplete="username"
+                  className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-800 focus:border-[#16A34A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#16A34A]/20"
+                />
+              </div>
+              <div>
+                <label htmlFor="admin-gate-password" className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                  Password
+                </label>
+                <input
+                  id="admin-gate-password"
+                  type="password"
+                  required
+                  value={consolePassword}
+                  onChange={(e) => setConsolePassword(e.target.value)}
+                  placeholder="Enter admin password"
+                  autoComplete="current-password"
+                  className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-800 focus:border-[#16A34A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#16A34A]/20"
+                />
+              </div>
+              {consoleError && <p role="alert" className="text-xs font-bold text-red-600">{consoleError}</p>}
+              <button
+                type="submit"
+                disabled={consoleBusy}
+                className="w-full inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-[#0B3B82] px-5 py-3 text-sm font-bold text-white hover:bg-[#082B5E] disabled:opacity-60 transition"
+              >
+                <ShieldCheck className="h-4 w-4 text-emerald-400" />
+                <span>{consoleBusy ? 'Signing in…' : 'Sign In to Admin Console'}</span>
+              </button>
+            </form>
+          )}
+
+          <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs">
+            <Link to="/" className="font-bold text-slate-500 hover:text-[#0B3B82]">
+              ← Return to Nayacura Home
+            </Link>
+            <Link to="/forgot-password?portal=admin" className="font-bold text-[#0B3B82] hover:text-[#16A34A] hover:underline">
+              Forgot password?
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen bg-[#F5F9FF] text-[#0B234D]">
@@ -579,8 +796,12 @@ export default function AdminDashboardPage({ user, onLogout }) {
                   <div className="absolute right-0 mt-2 w-64 rounded-2xl bg-white p-2 shadow-2xl border border-slate-200 z-50 animate-scale-up text-xs">
                     {/* User Info Header */}
                     <div className="p-3 border-b border-slate-100">
-                      <p className="font-extrabold text-[#0B3B82] text-sm truncate">Platform Operations Admin</p>
-                      <p className="text-[11px] text-slate-500 truncate">SuperAdmin Access</p>
+                      <p className="font-extrabold text-[#0B3B82] text-sm truncate">
+                        {adminAccount?.name || user?.name || 'Platform Operations Admin'}
+                      </p>
+                      <p className="text-[11px] text-slate-500 truncate">
+                        {adminAccount?.email || 'SuperAdmin Access'}
+                      </p>
                       <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-[#16A34A] border border-emerald-200">
                           Least Privilege
@@ -631,8 +852,12 @@ export default function AdminDashboardPage({ user, onLogout }) {
                         type="button"
                         onClick={() => {
                           setUserMenuOpen(false);
-                          onLogout?.();
-                          navigate('/admin-login');
+                          void logoutSession().finally(() => {
+                            setAdminAccount(null);
+                            setAdminSessionState('unauthenticated');
+                            onLogout?.();
+                            navigate('/admin-login');
+                          });
                         }}
                         className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-red-600 hover:bg-red-50 font-bold text-left transition"
                       >

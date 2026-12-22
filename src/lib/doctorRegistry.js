@@ -397,23 +397,106 @@ export function rollbackLocalRegistration({ applicationId, patientId, mailId } =
   }
 }
 
-export async function syncAccountToServer(account) {
-  const response = await csrfPost('/api/doctor-registry/accounts', account);
-  if (response?.ok) {
-    void hydratePublicDoctors();
-    return true;
+export async function checkAdminSession() {
+  if (!hasWindow() || typeof fetch !== 'function') {
+    return { authenticated: false, user: null };
   }
-  return false;
+  try {
+    const response = await fetch('/api/auth/me', {
+      credentials: 'include',
+      cache: 'no-store',
+    });
+    if (!response.ok) return { authenticated: false, user: null };
+    const data = await response.json().catch(() => ({}));
+    const user = data?.user || null;
+    return {
+      authenticated: Boolean(user && user.role === 'ADMIN'),
+      user,
+    };
+  } catch {
+    return { authenticated: false, user: null, unreachable: true };
+  }
 }
 
-export async function hydrateApplications() {
-  if (!hasWindow() || typeof fetch !== 'function') return listApplications();
+export async function loginAdminConsole({ email, password }) {
+  const response = await csrfPost('/api/auth/login', {
+    email: normalizeEmailValue(email),
+    password,
+    role: 'ADMIN',
+    skipMfa: true,
+  });
+  if (!response) {
+    return { status: 'error', message: 'Unable to reach the admin authentication service.' };
+  }
+  const data = await response.json().catch(() => ({}));
+  if (response.status === 202 && data?.mfaRequired && data?.challenge) {
+    return {
+      status: 'mfa_required',
+      challenge: data.challenge,
+      enrollmentRequired: Boolean(data.enrollmentRequired),
+      enrollment: data.enrollment || null,
+    };
+  }
+  if (response.ok && data?.user) {
+    return { status: 'ok', user: data.user };
+  }
+  return { status: 'error', message: data?.message || GENERIC_LOGIN_ERROR };
+}
+
+export async function verifyAdminMfa({ challenge, code }) {
+  const response = await csrfPost('/api/auth/admin/mfa/verify', { challenge, code });
+  if (!response) {
+    return { status: 'error', message: 'Unable to reach the MFA verification service.' };
+  }
+  const data = await response.json().catch(() => ({}));
+  if (response.ok && data?.user) {
+    return { status: 'ok', user: data.user };
+  }
+  return { status: 'error', message: data?.message || 'The authenticator code is incorrect or expired.' };
+}
+
+export async function logoutSession() {
+  await csrfPost('/api/auth/logout', {});
+}
+
+export async function syncAccountToServerWithStatus(account) {
+  const response = await csrfPost('/api/doctor-registry/accounts', account);
+  if (!response) {
+    return { ok: false, unauthorized: false, status: 0, message: 'Admin API is unreachable.' };
+  }
+  if (response.ok) {
+    void hydratePublicDoctors();
+    return { ok: true, unauthorized: false, status: response.status };
+  }
+  const data = await response.json().catch(() => ({}));
+  return {
+    ok: false,
+    unauthorized: response.status === 401 || response.status === 403,
+    status: response.status,
+    message: data?.message || 'Admin authentication is required.',
+  };
+}
+
+export async function syncAccountToServer(account) {
+  const result = await syncAccountToServerWithStatus(account);
+  return result.ok;
+}
+
+export async function hydrateApplicationsWithStatus() {
+  if (!hasWindow() || typeof fetch !== 'function') {
+    return { ok: true, unauthorized: false, applications: listApplications() };
+  }
   try {
     const response = await fetch('/api/doctor-registry/applications', {
       credentials: 'include',
       cache: 'no-store',
     });
-    if (!response.ok) return listApplications();
+    if (response.status === 401 || response.status === 403) {
+      return { ok: false, unauthorized: true, applications: [] };
+    }
+    if (!response.ok) {
+      return { ok: false, unauthorized: false, applications: listApplications() };
+    }
     const data = await response.json();
     const remote = Array.isArray(data?.applications) ? data.applications : [];
     const local = listApplications();
@@ -425,10 +508,15 @@ export async function hydrateApplications() {
       String(b.submittedAt || '').localeCompare(String(a.submittedAt || '')),
     );
     write(APPLICATIONS_KEY, next);
-    return next;
+    return { ok: true, unauthorized: false, applications: next };
   } catch {
-    return listApplications();
+    return { ok: false, unauthorized: false, applications: listApplications() };
   }
+}
+
+export async function hydrateApplications() {
+  const result = await hydrateApplicationsWithStatus();
+  return result.applications;
 }
 
 export async function hydratePublicDoctors() {
@@ -792,12 +880,8 @@ Nayacura Clinician Onboarding (${HELLO_EMAIL})`,
   return mails;
 }
 
-export function approveApplication(applicationId) {
-  const applications = listApplications();
-  const application = applications.find((item) => item.id === applicationId);
-  if (!application) return null;
-
-  const account = {
+function buildAccountFromApplication(application) {
+  return {
     id: newId('NC-DOC'),
     applicationId: application.id,
     name: application.fullName,
@@ -815,25 +899,10 @@ export function approveApplication(applicationId) {
     role: 'doctor',
     approvedAt: new Date().toISOString(),
   };
-
-  const mails = buildApprovalBundle(account);
-
-  write(ACCOUNTS_KEY, [account, ...listAccounts()]);
-  appendMail(mails);
-  write(
-    APPLICATIONS_KEY,
-    applications.map((item) => (item.id === applicationId
-      ? { ...item, status: 'approved', doctorId: account.id, approvedAt: account.approvedAt }
-      : item)),
-  );
-  void syncAccountToServer(account);
-
-  return { account, mails };
 }
 
-export function approveDirectDoctor(doc) {
-  if (!doc || !doc.email) return null;
-  const account = {
+function buildDirectAccount(doc) {
+  return {
     id: newId('NC-DOC'),
     applicationId: doc.id || newId('DOC-REQ'),
     name: doc.name,
@@ -850,12 +919,70 @@ export function approveDirectDoctor(doc) {
     role: 'doctor',
     approvedAt: new Date().toISOString(),
   };
+}
 
-  const mails = buildApprovalBundle(account);
+function commitLocalDoctorApproval(account, mails, applicationId = null) {
   write(ACCOUNTS_KEY, [account, ...listAccounts()]);
   appendMail(mails);
+  if (applicationId) {
+    write(
+      APPLICATIONS_KEY,
+      listApplications().map((item) => (item.id === applicationId
+        ? { ...item, status: 'approved', doctorId: account.id, approvedAt: account.approvedAt }
+        : item)),
+    );
+  }
+}
+
+export function approveApplication(applicationId) {
+  const applications = listApplications();
+  const application = applications.find((item) => item.id === applicationId);
+  if (!application) return null;
+
+  const account = buildAccountFromApplication(application);
+  const mails = buildApprovalBundle(account);
+  commitLocalDoctorApproval(account, mails, applicationId);
+  void syncAccountToServer(account);
+
+  return { account, mails };
+}
+
+export async function approveApplicationWithSync(applicationId) {
+  const application = listApplications().find((item) => item.id === applicationId);
+  if (!application) {
+    return { ok: false, unauthorized: false, message: 'Application not found.' };
+  }
+  const account = buildAccountFromApplication(application);
+  const sync = await syncAccountToServerWithStatus(account);
+  if (!sync.ok) {
+    return { ok: false, unauthorized: sync.unauthorized, message: sync.message };
+  }
+  const mails = buildApprovalBundle(account);
+  commitLocalDoctorApproval(account, mails, applicationId);
+  return { ok: true, account, mails };
+}
+
+export function approveDirectDoctor(doc) {
+  if (!doc || !doc.email) return null;
+  const account = buildDirectAccount(doc);
+  const mails = buildApprovalBundle(account);
+  commitLocalDoctorApproval(account, mails);
   void syncAccountToServer(account);
   return { account, mails };
+}
+
+export async function approveDirectDoctorWithSync(doc) {
+  if (!doc || !doc.email) {
+    return { ok: false, unauthorized: false, message: 'Clinician email is required.' };
+  }
+  const account = buildDirectAccount(doc);
+  const sync = await syncAccountToServerWithStatus(account);
+  if (!sync.ok) {
+    return { ok: false, unauthorized: sync.unauthorized, message: sync.message };
+  }
+  const mails = buildApprovalBundle(account);
+  commitLocalDoctorApproval(account, mails);
+  return { ok: true, account, mails };
 }
 
 /**
@@ -894,6 +1021,34 @@ export async function sendApprovalEmails(account, mailIds = []) {
     updateMailDelivery(mailIds, fallback);
     return fallback;
   }
+}
+
+export async function rejectApplicationWithSync(applicationId) {
+  const response = await csrfPost(
+    `/api/doctor-registry/applications/${encodeURIComponent(applicationId)}/reject`,
+    {},
+  );
+  if (!response) {
+    return { ok: false, unauthorized: false, message: 'Admin API is unreachable.' };
+  }
+  if (response.status === 401 || response.status === 403) {
+    const data = await response.json().catch(() => ({}));
+    return {
+      ok: false,
+      unauthorized: true,
+      message: data?.message || 'Admin authentication is required.',
+    };
+  }
+  if (!response.ok) {
+    return { ok: false, unauthorized: false, message: 'Could not reject application.' };
+  }
+  write(
+    APPLICATIONS_KEY,
+    listApplications().map((item) => (item.id === applicationId
+      ? { ...item, status: 'rejected', rejectedAt: new Date().toISOString() }
+      : item)),
+  );
+  return { ok: true, unauthorized: false };
 }
 
 export function rejectApplication(applicationId) {

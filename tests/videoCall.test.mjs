@@ -1,0 +1,82 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const read = (rel) => fs.readFileSync(path.join(process.cwd(), rel), 'utf8');
+
+test('demoRooms preserves waiting peer signals on join and removes leaving role signals', () => {
+  const backend = read('backend/src/routes/demoRooms.ts');
+  assert.match(backend, /otherFresh \? room\.signals\.filter\(\(signal\) => signal\.from !== role\) : \[\]/);
+  assert.match(backend, /room\.signals = room\.signals\.filter\(\(signal\) => signal\.from !== role\);/);
+  assert.doesNotMatch(backend, /room\.signals = room\.signals\.filter\(\(signal\) => signal\.from === role\);/);
+  assert.match(backend, /room\.status = 'waiting'/);
+});
+
+test('standalone rooms-server mirrors the same signaling join and leave fixes', () => {
+  const roomsServer = read('rooms-server/server.mjs');
+  assert.match(roomsServer, /otherFresh \? room\.signals\.filter\(\(signal\) => signal\.from !== role\) : \[\]/);
+  assert.match(roomsServer, /room\.signals = room\.signals\.filter\(\(signal\) => signal\.from !== body\.role\);/);
+  assert.doesNotMatch(roomsServer, /room\.signals = room\.signals\.filter\(\(signal\) => signal\.from === body\.role\);/);
+});
+
+test('videoRoom retries within presence TTL and uses keepalive on leave', () => {
+  const lib = read('src/lib/videoRoom.js');
+  assert.match(lib, /const API_RETRY_MS = 3_000;/);
+  assert.match(lib, /keepalive:\s*true/);
+  assert.doesNotMatch(lib, /apiRetryAt = Date\.now\(\) \+ 15_000;/);
+});
+
+test('VideoCallRoom attaches late local tracks and clears remote stream when peer leaves', () => {
+  const room = read('src/components/VideoCallRoom.jsx');
+  assert.match(room, /pc\.getSenders\(\)\.map\(\(sender\) => sender\.track\?\.id\)/);
+  assert.match(room, /setRemoteStream\(null\);\s*setPcState\('idle'\);/);
+});
+
+test('demoRooms issues LiveKit tokens and VideoCallRoom connects with WebRTC fallback', () => {
+  const backend = read('backend/src/routes/demoRooms.ts');
+  assert.match(backend, /demoRoomsRouter\.post\('\/:code\/livekit-token'/);
+  assert.match(backend, /new AccessToken\(/);
+  assert.match(backend, /provider:\s*'LIVEKIT'/);
+
+  const lib = read('src/lib/videoRoom.js');
+  assert.match(lib, /export async function fetchLiveKitToken\(/);
+
+  const room = read('src/components/VideoCallRoom.jsx');
+  assert.match(room, /from 'livekit-client'/);
+  assert.match(room, /fetchLiveKitToken\(/);
+  assert.match(room, /setTransportMode\('livekit'\)/);
+  assert.match(room, /setTransportMode\('webrtc'\)/);
+  assert.match(room, /RoomEvent\.TrackSubscribed/);
+  assert.match(room, /LiveKit HD/);
+});
+
+test('demoRooms rate limit supports 50 doctors and 50 patients on a shared IP', () => {
+  const backend = read('backend/src/routes/demoRooms.ts');
+  assert.match(backend, /limit:\s*6000,/);
+});
+
+test('VideoCallRoom includes Audio-Only toggle and LiveKit DataChannel in-call chat', () => {
+  const room = read('src/components/VideoCallRoom.jsx');
+  assert.match(room, /RoomEvent\.DataReceived/);
+  assert.match(room, /publishData\(/);
+  assert.match(room, /toggleAudioOnly/);
+  assert.match(room, /aria-label="In-call chat"/);
+  assert.match(room, /Audio-Only/);
+});
+
+test('booking requests notify chosen doctor and schedule 10-minute reminders for doctor and patient', () => {
+  const reminders = read('backend/src/services/callReminders.ts');
+  assert.match(reminders, /findDoctorContactByName/);
+  assert.match(reminders, /notifyDoctorOfNewBooking/);
+  assert.match(reminders, /processDueCallReminders/);
+  assert.match(reminders, /startCallReminderScheduler/);
+  assert.match(reminders, /reminder-10m:/);
+  assert.match(reminders, /11 \* 60 \* 1000/);
+
+  const bookings = read('backend/src/routes/bookingRequests.ts');
+  assert.match(bookings, /notifyDoctorOfNewBooking\(/);
+
+  const index = read('backend/src/index.ts');
+  assert.match(index, /startCallReminderScheduler\(\)/);
+});

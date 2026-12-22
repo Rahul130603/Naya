@@ -14,6 +14,7 @@ import {
   rollbackLocalRegistration,
   syncPatientToServer,
 } from '../lib/doctorRegistry';
+import { evaluatePasswordStrength } from '../lib/passwordStrength';
 import { 
   Lock, 
   LockKeyhole, 
@@ -57,6 +58,7 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [capsLockOn, setCapsLockOn] = useState(false);
   const [emailError, setEmailError] = useState('');
 
   // General Loading & Feedback State
@@ -135,6 +137,25 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
   };
 
   const currentConfig = roleConfigs[selectedRole];
+  const passwordStrength = evaluatePasswordStrength(password);
+  const strengthToneStyles = {
+    slate: { bar: 'bg-slate-200', text: 'text-slate-500' },
+    rose: { bar: 'bg-rose-500', text: 'text-rose-600' },
+    amber: { bar: 'bg-amber-500', text: 'text-amber-700' },
+    blue: { bar: 'bg-blue-600', text: 'text-blue-700' },
+    emerald: { bar: 'bg-[#16A34A]', text: 'text-[#15803D]' },
+  }[passwordStrength.tone];
+  const forgotPasswordPath =
+    selectedRole === 'doctor'
+      ? '/forgot-password?portal=doctor'
+      : selectedRole === 'admin'
+        ? '/forgot-password?portal=admin'
+        : '/forgot-password';
+  const handlePasswordKeyEvent = (event) => {
+    if (typeof event.getModifierState === 'function') {
+      setCapsLockOn(event.getModifierState('CapsLock'));
+    }
+  };
 
   // Handle Patient Email Registration
   const handlePatientRegister = async (e) => {
@@ -539,12 +560,13 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
                       </div>
 
                       <div>
-                        <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
+                        <label htmlFor="register-password" className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
                           Create Password
                         </label>
                         <div className="relative">
                           <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                           <input
+                            id="register-password"
                             type={showPassword ? 'text' : 'password'}
                             placeholder="Minimum 6 characters"
                             value={password}
@@ -552,17 +574,65 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
                               setPassword(e.target.value);
                               if (emailError) setEmailError('');
                             }}
+                            onKeyDown={handlePasswordKeyEvent}
+                            onKeyUp={handlePasswordKeyEvent}
+                            onBlur={() => setCapsLockOn(false)}
                             className="w-full pl-10 pr-11 py-3 rounded-2xl border border-slate-200 text-sm font-semibold text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#16A34A]/20 focus:border-[#16A34A] transition-all bg-slate-50/50 focus:bg-white"
                             required
                           />
                           <button
                             type="button"
                             onClick={() => setShowPassword(!showPassword)}
+                            aria-label={showPassword ? 'Hide password' : 'Show password'}
                             className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
                           >
                             {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                           </button>
                         </div>
+                        {capsLockOn && (
+                          <p role="status" className="mt-1.5 text-[11px] font-bold text-amber-700 flex items-center gap-1">
+                            <AlertCircle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                            <span>Caps Lock is on</span>
+                          </p>
+                        )}
+                        {password.length > 0 && (
+                          <div className="mt-2.5 space-y-2 rounded-xl border border-slate-100 bg-slate-50/80 p-2.5" aria-live="polite">
+                            <div className="flex items-center justify-between text-[11px] font-bold">
+                              <span className="text-slate-500">Password strength</span>
+                              <span className={strengthToneStyles.text}>{passwordStrength.label}</span>
+                            </div>
+                            <div className="grid grid-cols-4 gap-1.5" aria-hidden="true">
+                              {[1, 2, 3, 4].map((step) => (
+                                <div
+                                  key={step}
+                                  className={`h-1.5 rounded-full transition-colors ${
+                                    passwordStrength.score >= step ? strengthToneStyles.bar : 'bg-slate-200'
+                                  }`}
+                                />
+                              ))}
+                            </div>
+                            <div className="flex flex-wrap gap-1.5 text-[10px] font-semibold">
+                              {[
+                                { ok: passwordStrength.checks.minLength, text: '8+ chars' },
+                                { ok: passwordStrength.checks.hasLowerAndUpper, text: 'Upper & lower' },
+                                { ok: passwordStrength.checks.hasNumber, text: 'Number' },
+                                { ok: passwordStrength.checks.hasSymbol, text: 'Symbol' },
+                              ].map((req) => (
+                                <span
+                                  key={req.text}
+                                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 ${
+                                    req.ok
+                                      ? 'bg-emerald-50 text-[#15803D]'
+                                      : 'bg-white text-slate-400 border border-slate-200/70'
+                                  }`}
+                                >
+                                  {req.ok && <CheckCircle2 className="h-2.5 w-2.5" aria-hidden="true" />}
+                                  {req.text}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                         {emailError && !/already used|valid email/i.test(emailError) && (
                           <p role="alert" className="mt-1.5 text-xs font-bold text-red-600 flex items-center gap-1">
                             <AlertCircle className="h-3.5 w-3.5 shrink-0" /> {emailError}
@@ -614,12 +684,21 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
                       </div>
 
                       <div>
-                        <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
-                          {selectedRole === 'admin' ? 'Security Master Password' : 'Password'}
-                        </label>
+                        <div className="flex items-center justify-between gap-2 mb-2">
+                          <label htmlFor="signin-password" className="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                            {selectedRole === 'admin' ? 'Security Master Password' : 'Password'}
+                          </label>
+                          <Link
+                            to={forgotPasswordPath}
+                            className="text-xs font-bold text-[#0B3B82] hover:text-[#16A34A] hover:underline transition-colors"
+                          >
+                            Forgot password?
+                          </Link>
+                        </div>
                         <div className="relative">
                           <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                           <input
+                            id="signin-password"
                             type={showPassword ? 'text' : 'password'}
                             placeholder="Enter password"
                             value={password}
@@ -627,17 +706,27 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
                               setPassword(e.target.value);
                               if (emailError) setEmailError('');
                             }}
+                            onKeyDown={handlePasswordKeyEvent}
+                            onKeyUp={handlePasswordKeyEvent}
+                            onBlur={() => setCapsLockOn(false)}
                             className="w-full pl-10 pr-11 py-3 rounded-2xl border border-slate-200 text-sm font-semibold text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#16A34A]/20 focus:border-[#16A34A] transition-all bg-slate-50/50 focus:bg-white"
                             required
                           />
                           <button
                             type="button"
                             onClick={() => setShowPassword(!showPassword)}
+                            aria-label={showPassword ? 'Hide password' : 'Show password'}
                             className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
                           >
                             {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                           </button>
                         </div>
+                        {capsLockOn && (
+                          <p role="status" className="mt-1.5 text-[11px] font-bold text-amber-700 flex items-center gap-1">
+                            <AlertCircle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                            <span>Caps Lock is on</span>
+                          </p>
+                        )}
                         {emailError && (
                           <p role="alert" className="mt-1.5 text-xs font-bold text-red-600 flex items-center gap-1">
                             <AlertCircle className="h-3.5 w-3.5 shrink-0" /> {emailError}
@@ -660,15 +749,26 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
                         )}
                       </button>
 
-                      <button
-                        type="button"
-                        disabled={isLoading}
-                        onClick={handleDemoLogin}
-                        className="w-full inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-5 py-2.5 text-xs font-bold text-[#0B3B82] transition disabled:opacity-50"
-                      >
-                        <Sparkles className="h-3.5 w-3.5 text-[#16A34A]" />
-                        <span>{currentConfig.demoTitle} (Demo Preview)</span>
-                      </button>
+                      <div className="pt-1">
+                        <div className="flex items-center justify-between gap-3 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 px-3.5 py-2.5">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span className="shrink-0 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                              Demo Access
+                            </span>
+                            <span className="truncate text-[11px] font-medium text-slate-500">
+                              Preview {selectedRole} workspace
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={isLoading}
+                            onClick={handleDemoLogin}
+                            className="shrink-0 text-xs font-bold text-[#0B3B82] transition hover:text-[#16A34A] hover:underline disabled:opacity-50"
+                          >
+                            Launch demo →
+                          </button>
+                        </div>
+                      </div>
 
                       {selectedRole === 'doctor' && (
                         <p className="mt-4 text-center text-xs font-semibold text-slate-500">

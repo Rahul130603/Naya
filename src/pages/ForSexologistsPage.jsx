@@ -135,8 +135,9 @@ export default function ForSexologistsPage({ onOpenDoctorOnboarding }) {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">Specialty</label>
+                  <label htmlFor="doctor-onboard-specialty" className="block text-xs font-bold uppercase text-slate-500 mb-1">Specialty</label>
                   <select
+                    id="doctor-onboard-specialty"
                     value={specialty}
                     onChange={(e) => setSpecialty(e.target.value)}
                     className="w-full text-xs px-3.5 py-2.5 rounded-xl border focus:outline-none focus:ring-2 focus:ring-brand-green"
@@ -152,8 +153,9 @@ export default function ForSexologistsPage({ onOpenDoctorOnboarding }) {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">City</label>
+                  <label htmlFor="doctor-onboard-city" className="block text-xs font-bold uppercase text-slate-500 mb-1">City</label>
                   <select
+                    id="doctor-onboard-city"
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
                     className="w-full text-xs px-3.5 py-2.5 rounded-xl border focus:outline-none focus:ring-2 focus:ring-brand-green"
