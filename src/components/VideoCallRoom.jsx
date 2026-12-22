@@ -141,10 +141,13 @@ export default function VideoCallRoom({
         const payload = new TextEncoder().encode(JSON.stringify(message));
         await lkRoom.localParticipant.publishData(payload, { reliable: true });
       } catch {
-        /* message remains visible locally */
+        /* fallback to room signaling below */
+        await sendSignal(roomCode, role, 'chat', message);
       }
+    } else {
+      await sendSignal(roomCode, role, 'chat', message);
     }
-  }, [chatInput, selfName, role]);
+  }, [chatInput, selfName, role, roomCode]);
 
   useEffect(() => subscribeRoomApi(setRoomApiOnline), []);
 
@@ -436,6 +439,26 @@ export default function VideoCallRoom({
       for (const message of messages) {
         if (cancelled) return;
         lastSignalId.current = Math.max(lastSignalId.current, message.id);
+
+        if (message.type === 'chat' && message.payload?.text) {
+          const decoded = message.payload;
+          setChatMessages((prev) => {
+            if (decoded.id && prev.some((m) => m.id === decoded.id)) return prev;
+            return [
+              ...prev,
+              {
+                id: decoded.id || `sig-${message.id}`,
+                sender: String(decoded.sender || (role === 'doctor' ? 'Patient' : 'Doctor')).slice(0, 60),
+                role: decoded.role === 'doctor' ? 'doctor' : 'patient',
+                text: String(decoded.text).slice(0, 500),
+                time: decoded.time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+              },
+            ];
+          });
+          if (!chatOpenRef.current) setUnreadCount((c) => c + 1);
+          continue;
+        }
+
         const pc = ensurePeer();
         if (!pc) break;
 
@@ -565,7 +588,7 @@ export default function VideoCallRoom({
         </div>
       )}
 
-      <main className="flex min-h-0 flex-1 items-center justify-center gap-3 p-2 sm:p-4">
+      <main className="relative flex min-h-0 flex-1 items-center justify-center gap-3 p-2 sm:p-4">
         <div className="relative flex h-full min-h-0 min-w-0 flex-1 max-w-[1400px] items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-[#0B1B3A] via-[#0A1526] to-[#06101F] sm:rounded-3xl">
           {/* Always mounted so LiveKit TrackSubscribed can attach immediately */}
           <video
@@ -627,11 +650,11 @@ export default function VideoCallRoom({
           </div>
         </div>
 
-        {/* In-Call Encrypted Chat Panel (LiveKit DataChannel) */}
+        {/* In-Call Encrypted Chat Panel (overlay on mobile, side panel on desktop) */}
         {chatOpen && (
           <aside
             aria-label="In-call chat"
-            className="flex h-full w-72 shrink-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0A1526] shadow-2xl sm:w-80 sm:rounded-3xl"
+            className="absolute inset-2 z-40 flex flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#0A1526]/95 backdrop-blur-md shadow-2xl lg:static lg:inset-auto lg:h-full lg:w-80 lg:shrink-0 lg:rounded-3xl lg:border-white/10 lg:bg-[#0A1526]"
           >
             <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
               <div className="flex items-center gap-2">
@@ -639,7 +662,7 @@ export default function VideoCallRoom({
                 <div>
                   <p className="text-xs font-bold text-white">In-Call Chat</p>
                   <p className="text-[10px] text-slate-400">
-                    {transportMode === 'livekit' ? 'LiveKit encrypted data' : 'Local preview mode'}
+                    {transportMode === 'livekit' ? 'LiveKit encrypted data' : 'Encrypted room chat'}
                   </p>
                 </div>
               </div>

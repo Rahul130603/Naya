@@ -9,7 +9,7 @@ import {
 } from '../services/mailer';
 
 type Role = 'doctor' | 'patient';
-type SignalType = 'offer' | 'answer' | 'candidate';
+type SignalType = 'offer' | 'answer' | 'candidate' | 'chat';
 
 type Participant = { name: string; joinedAt: number; lastSeen: number };
 type Signal = { id: number; from: Role; type: SignalType; payload: unknown };
@@ -28,7 +28,7 @@ const ROOM_TTL_MS = 6 * 60 * 60 * 1000;
 const MAX_SIGNALS = 300;
 const ROOM_CODE = /^[A-Z0-9-]{3,32}$/;
 const ROLES: Role[] = ['doctor', 'patient'];
-const SIGNAL_TYPES: SignalType[] = ['offer', 'answer', 'candidate'];
+const SIGNAL_TYPES: SignalType[] = ['offer', 'answer', 'candidate', 'chat'];
 
 const rooms = new Map<string, Room>();
 

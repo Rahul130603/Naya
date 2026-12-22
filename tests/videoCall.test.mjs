@@ -60,9 +60,16 @@ test('VideoCallRoom includes Audio-Only toggle and LiveKit DataChannel in-call c
   const room = read('src/components/VideoCallRoom.jsx');
   assert.match(room, /RoomEvent\.DataReceived/);
   assert.match(room, /publishData\(/);
+  assert.match(room, /sendSignal\(roomCode, role, 'chat', message\)/);
+  assert.match(room, /message\.type === 'chat'/);
+  assert.match(room, /absolute inset-2 z-40/);
+  assert.match(room, /lg:static/);
   assert.match(room, /toggleAudioOnly/);
   assert.match(room, /aria-label="In-call chat"/);
   assert.match(room, /Audio-Only/);
+
+  assert.match(read('backend/src/routes/demoRooms.ts'), /'offer' \| 'answer' \| 'candidate' \| 'chat'/);
+  assert.match(read('rooms-server/server.mjs'), /\['offer', 'answer', 'candidate', 'chat'\]/);
 });
 
 test('booking requests notify chosen doctor and schedule 10-minute reminders for doctor and patient', () => {

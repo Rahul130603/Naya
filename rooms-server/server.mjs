@@ -41,7 +41,7 @@ const MAX_SIGNALS = 300;
 
 const ROOM_CODE = /^[A-Z0-9-]{3,32}$/;
 const ROLES = new Set(['doctor', 'patient']);
-const SIGNAL_TYPES = new Set(['offer', 'answer', 'candidate']);
+const SIGNAL_TYPES = new Set(['offer', 'answer', 'candidate', 'chat']);
 
 const rooms = new Map();
 
