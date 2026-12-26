@@ -8,29 +8,20 @@ import {
   sendPatientWelcomeEmail,
 } from '../services/mailer';
 
-type Role = 'doctor' | 'patient';
-type SignalType = 'offer' | 'answer' | 'candidate' | 'chat';
-
-type Participant = { name: string; joinedAt: number; lastSeen: number };
-type Signal = { id: number; from: Role; type: SignalType; payload: unknown };
-type Room = {
-  code: string;
-  participants: Record<Role, Participant | null>;
-  signals: Signal[];
-  seq: number;
-  status: 'waiting' | 'completed';
-  completedAt: number | null;
-  lastActivity: number;
-};
+import {
+  loadRoom,
+  saveRoom,
+  type RoomRole as Role,
+  type RoomSignal as Signal,
+  type RoomSignalType as SignalType,
+  type RoomState as Room,
+} from '../services/roomStore';
 
 const PRESENCE_TTL_MS = 12_000;
-const ROOM_TTL_MS = 6 * 60 * 60 * 1000;
 const MAX_SIGNALS = 300;
 const ROOM_CODE = /^[A-Z0-9-]{3,32}$/;
 const ROLES: Role[] = ['doctor', 'patient'];
 const SIGNAL_TYPES: SignalType[] = ['offer', 'answer', 'candidate', 'chat'];
-
-const rooms = new Map<string, Room>();
 
 const limiter = rateLimit({
   windowMs: 60 * 1000,
@@ -54,13 +45,6 @@ function prune(room: Room) {
   }
 }
 
-function cleanupRooms() {
-  const now = Date.now();
-  for (const [code, room] of rooms) {
-    if (now - room.lastActivity > ROOM_TTL_MS) rooms.delete(code);
-  }
-}
-
 function snapshot(room: Room) {
   prune(room);
   const bothPresent = Boolean(room.participants.doctor && room.participants.patient);
@@ -72,24 +56,6 @@ function snapshot(room: Room) {
     completedAt: room.completedAt,
     updatedAt: room.lastActivity,
   };
-}
-
-function getRoom(code: string) {
-  cleanupRooms();
-  let room = rooms.get(code);
-  if (!room) {
-    room = {
-      code,
-      participants: { doctor: null, patient: null },
-      signals: [],
-      seq: 0,
-      status: 'waiting',
-      completedAt: null,
-      lastActivity: Date.now(),
-    };
-    rooms.set(code, room);
-  }
-  return room;
 }
 
 function readRole(value: unknown): Role | null {
@@ -194,16 +160,17 @@ demoRoomsRouter.post('/:code/livekit-token', limiter, async (req, res) => {
   });
 });
 
-demoRoomsRouter.get('/:code', limiter, (req, res) => {
+demoRoomsRouter.get('/:code', limiter, async (req, res) => {
   const { code } = req.params;
   if (!ROOM_CODE.test(code)) {
     res.status(400).json({ message: 'Invalid room code.' });
     return;
   }
-  res.json({ room: snapshot(getRoom(code)) });
+  const room = await loadRoom(code);
+  res.json({ room: snapshot(room) });
 });
 
-demoRoomsRouter.post('/:code/heartbeat', limiter, (req, res) => {
+demoRoomsRouter.post('/:code/heartbeat', limiter, async (req, res) => {
   const { code } = req.params;
   const role = readRole(req.body?.role);
   const name = String(req.body?.name ?? '').trim().slice(0, 80);
@@ -212,7 +179,7 @@ demoRoomsRouter.post('/:code/heartbeat', limiter, (req, res) => {
     return;
   }
 
-  const room = getRoom(code);
+  const room = await loadRoom(code);
   const now = Date.now();
   const existing = room.participants[role];
   const stillFresh = existing && now - existing.lastSeen <= PRESENCE_TTL_MS;
@@ -238,37 +205,40 @@ demoRoomsRouter.post('/:code/heartbeat', limiter, (req, res) => {
     lastSeen: now,
   };
   room.lastActivity = now;
+  await saveRoom(room);
   res.json({ room: snapshot(room) });
 });
 
-demoRoomsRouter.post('/:code/leave', limiter, (req, res) => {
+demoRoomsRouter.post('/:code/leave', limiter, async (req, res) => {
   const { code } = req.params;
   const role = readRole(req.body?.role);
   if (!ROOM_CODE.test(code) || !role) {
     res.status(400).json({ message: 'Invalid room or role.' });
     return;
   }
-  const room = getRoom(code);
+  const room = await loadRoom(code);
   room.participants[role] = null;
   room.signals = room.signals.filter((signal) => signal.from !== role);
   room.lastActivity = Date.now();
+  await saveRoom(room);
   res.json({ room: snapshot(room) });
 });
 
-demoRoomsRouter.post('/:code/complete', limiter, (req, res) => {
+demoRoomsRouter.post('/:code/complete', limiter, async (req, res) => {
   const { code } = req.params;
   if (!ROOM_CODE.test(code)) {
     res.status(400).json({ message: 'Invalid room code.' });
     return;
   }
-  const room = getRoom(code);
+  const room = await loadRoom(code);
   room.status = 'completed';
   room.completedAt = Date.now();
   room.lastActivity = Date.now();
+  await saveRoom(room);
   res.json({ room: snapshot(room) });
 });
 
-demoRoomsRouter.post('/:code/signal', limiter, (req, res) => {
+demoRoomsRouter.post('/:code/signal', limiter, async (req, res) => {
   const { code } = req.params;
   const from = readRole(req.body?.from);
   const type = SIGNAL_TYPES.includes(req.body?.type) ? (req.body.type as SignalType) : null;
@@ -277,16 +247,17 @@ demoRoomsRouter.post('/:code/signal', limiter, (req, res) => {
     return;
   }
 
-  const room = getRoom(code);
+  const room = await loadRoom(code);
   const signal: Signal = { id: room.seq + 1, from, type, payload: req.body.payload };
   room.seq = signal.id;
   room.signals.push(signal);
   room.lastActivity = Date.now();
   prune(room);
+  await saveRoom(room);
   res.json({ id: signal.id });
 });
 
-demoRoomsRouter.get('/:code/signals', limiter, (req, res) => {
+demoRoomsRouter.get('/:code/signals', limiter, async (req, res) => {
   const { code } = req.params;
   const role = readRole(req.query.role);
   const after = Number(req.query.after ?? 0);
@@ -295,7 +266,7 @@ demoRoomsRouter.get('/:code/signals', limiter, (req, res) => {
     return;
   }
 
-  const room = getRoom(code);
+  const room = await loadRoom(code);
   const signals = room.signals.filter((signal) => signal.from !== role && signal.id > after);
   res.set('Cache-Control', 'no-store').json({ signals, lastId: room.seq });
 });

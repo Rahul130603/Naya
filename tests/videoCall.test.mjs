@@ -68,7 +68,7 @@ test('VideoCallRoom includes Audio-Only toggle and LiveKit DataChannel in-call c
   assert.match(room, /aria-label="In-call chat"/);
   assert.match(room, /Audio-Only/);
 
-  assert.match(read('backend/src/routes/demoRooms.ts'), /'offer' \| 'answer' \| 'candidate' \| 'chat'/);
+  assert.match(read('backend/src/services/roomStore.ts'), /'offer' \| 'answer' \| 'candidate' \| 'chat'/);
   assert.match(read('rooms-server/server.mjs'), /\['offer', 'answer', 'candidate', 'chat'\]/);
 });
 
@@ -86,4 +86,27 @@ test('booking requests notify chosen doctor and schedule 10-minute reminders for
 
   const index = read('backend/src/index.ts');
   assert.match(index, /startCallReminderScheduler\(\)/);
+});
+
+test('Argon2id concurrency limiter and ALB-ready roomStore are wired into backend', () => {
+  const passwords = read('backend/src/services/passwords.ts');
+  assert.match(passwords, /MAX_CONCURRENT_ARGON2/);
+  assert.match(passwords, /MAX_ARGON2_QUEUE/);
+  assert.match(passwords, /withArgon2Slot/);
+  assert.match(passwords, /AUTH_BUSY/);
+  assert.match(passwords, /getAuthQueueStats/);
+
+  const roomStore = read('backend/src/services/roomStore.ts');
+  assert.match(roomStore, /ROOM_STORE_MODE === 'postgres'/);
+  assert.match(roomStore, /export async function loadRoom/);
+  assert.match(roomStore, /export async function saveRoom/);
+
+  const demoRooms = read('backend/src/routes/demoRooms.ts');
+  assert.match(demoRooms, /from '\.\.\/services\/roomStore'/);
+  assert.match(demoRooms, /await loadRoom\(code\)/);
+  assert.match(demoRooms, /await saveRoom\(room\)/);
+
+  const app = read('backend/src/app.ts');
+  assert.match(app, /roomStoreMode:\s*getRoomStoreMode\(\)/);
+  assert.match(app, /authQueue:\s*getAuthQueueStats\(\)/);
 });

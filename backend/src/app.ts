@@ -26,6 +26,8 @@ import { bookingRequestsRouter } from './routes/bookingRequests';
 import { publicActivityRouter } from './routes/publicActivity';
 import { practiceScheduleRouter } from './routes/practiceSchedule';
 import { doctorRegistryRouter } from './routes/doctorRegistry';
+import { getAuthQueueStats } from './services/passwords';
+import { getRoomStoreMode } from './services/roomStore';
 
 export function createApp() {
   const app = express();
@@ -100,6 +102,10 @@ export function createApp() {
           smtp: env.smtpConfigured,
           sms: env.smsConfigured,
           whatsapp: env.whatsappConfigured,
+        },
+        scaling: {
+          roomStoreMode: getRoomStoreMode(),
+          authQueue: getAuthQueueStats(),
         },
       });
     } catch {
