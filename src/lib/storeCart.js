@@ -5,7 +5,7 @@ export function normalizeCart(value, products) {
   if (!Array.isArray(value)) return [];
   const quantities = new Map();
   for (const line of value) {
-    if (!line || !products.some(product => product.id === line.id && !product.consult)) continue;
+    if (!line || !products.some(product => product.id === line.id)) continue;
     const quantity = Math.floor(Number(line.quantity));
     if (!Number.isFinite(quantity) || quantity < 1) continue;
     quantities.set(line.id, Math.min(MAX_QUANTITY, (quantities.get(line.id) || 0) + quantity));

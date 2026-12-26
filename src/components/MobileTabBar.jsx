@@ -29,7 +29,7 @@ export default function MobileTabBar({ user, onBook }) {
       aria-label="Quick navigation"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_20px_rgba(15,23,42,0.06)] backdrop-blur md:hidden"
     >
-      <div className="mx-auto flex max-w-lg items-stretch px-2">
+      <div className="mx-auto flex h-[var(--mobile-tab-bar-height)] max-w-lg items-stretch px-2">
         <Link to="/" className={itemClass(isActive('/'))} aria-current={isActive('/') ? 'page' : undefined}>
           <Home className="h-5 w-5" aria-hidden="true" />
           <span>Home</span>

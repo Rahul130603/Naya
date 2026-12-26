@@ -19,7 +19,6 @@ import {
   Truck, 
   ShieldCheck, 
   Lock, 
-  Star,
   Sparkles
 } from 'lucide-react';
 import { getStoreCategories, listStoreProducts, subscribeStoreCatalog } from '../lib/storeCatalog';
@@ -32,7 +31,7 @@ const money = amount => new Intl.NumberFormat('en-IN', { style: 'currency', curr
 const primary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#0B3B82] to-[#072658] px-5 py-3 text-xs sm:text-sm font-bold text-white shadow-sm hover:shadow-md transition-all hover:scale-101 disabled:opacity-40 disabled:cursor-not-allowed';
 const primaryGreen = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-[#16A34A] hover:bg-[#15803D] px-5 py-3 text-xs sm:text-sm font-bold text-white shadow-sm hover:shadow-md transition-all hover:scale-101 disabled:opacity-40 disabled:cursor-not-allowed';
 const secondary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-xs sm:text-sm font-bold text-[#0B3B82] hover:bg-slate-50 transition-colors shadow-2xs';
-const inputStyle = 'mt-2 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#16A34A]';
+const inputStyle = 'mt-2 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#16A34A] focus:ring-2 focus:ring-[#16A34A]';
 
 function Quantity({ product, quantity, onChange }) {
   return (
@@ -127,6 +126,7 @@ export default function MedicinesSection({ onOrderMedicine, storeOrders = [], on
   const closeProduct = useCallback(() => setSelectedProduct(null), []);
   const totals = cartTotals(cart, products);
   const categories = getStoreCategories(products);
+  const selectedQuantity = cart.find(line => line.id === selectedProduct?.id)?.quantity || 0;
 
   const visibleProducts = products.filter(product => {
     const matchesCategory = category === 'All products' || product.group === category;
@@ -142,7 +142,6 @@ export default function MedicinesSection({ onOrderMedicine, storeOrders = [], on
   });
 
   const addToCart = product => {
-    if (product.consult) return;
     setCart(current => normalizeCart([...current, { id: product.id, quantity: 1 }], products));
     setNotice(`${product.title} added to your bag.`);
   };
@@ -159,6 +158,14 @@ export default function MedicinesSection({ onOrderMedicine, storeOrders = [], on
     setCartStep('cart'); 
     setOrder(null); 
     setCartOpen(true); 
+  };
+
+  const buyNow = product => {
+    if (!cart.some(line => line.id === product.id)) addToCart(product);
+    setSelectedProduct(null);
+    setOrder(null);
+    setCartStep('checkout');
+    setCartOpen(true);
   };
 
   const placeOrder = event => {
@@ -438,7 +445,7 @@ export default function MedicinesSection({ onOrderMedicine, storeOrders = [], on
                 placeholder="Search products, shilajit, spray…" 
                 value={search} 
                 onChange={event => setSearch(event.target.value)} 
-                className="min-h-11 w-full rounded-2xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-xs sm:text-sm font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#16A34A] shadow-2xs" 
+                className="min-h-11 w-full rounded-2xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-xs sm:text-sm font-medium text-slate-800 placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#16A34A] focus:ring-2 focus:ring-[#16A34A] shadow-2xs"
               />
             </div>
           </div>
@@ -472,7 +479,7 @@ export default function MedicinesSection({ onOrderMedicine, storeOrders = [], on
               <select 
                 value={sort} 
                 onChange={event => setSort(event.target.value)} 
-                className="min-h-10 min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs sm:text-sm font-bold text-[#0B3B82] shadow-2xs focus:outline-none focus:ring-2 focus:ring-[#16A34A]"
+                className="min-h-10 min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs sm:text-sm font-bold text-[#0B3B82] shadow-2xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#16A34A] focus:ring-2 focus:ring-[#16A34A]"
               >
                 <option value="featured">Featured</option>
                 <option value="price-low">Price: Low to High</option>
@@ -511,7 +518,7 @@ export default function MedicinesSection({ onOrderMedicine, storeOrders = [], on
                       className="relative block w-full text-left bg-gradient-to-b from-slate-50/80 to-white p-5 border-b border-slate-100" 
                       aria-label={`View ${product.title}`}
                     >
-                      <div className="h-52 w-full flex items-center justify-center overflow-hidden">
+                      <div className="h-40 w-full flex items-center justify-center overflow-hidden sm:h-52">
                         {product.image ? (
                           <img 
                             src={product.image} 
@@ -526,7 +533,7 @@ export default function MedicinesSection({ onOrderMedicine, storeOrders = [], on
 
                       {/* Top Badges */}
                       <span className="absolute left-4 top-4 rounded-full border border-emerald-200 bg-white/95 px-3 py-1 text-[11px] font-bold text-[#15803D] shadow-xs">
-                        {product.consult ? '🩺 Doctor-guided' : `${discount}% OFF`}
+                        {discount > 0 ? `${discount}% OFF` : 'Available'}
                       </span>
                       
                       <span className="absolute right-4 top-4 rounded-full bg-white/90 border border-slate-200/80 px-2.5 py-1 text-[10px] font-bold text-slate-600 shadow-2xs">
@@ -535,7 +542,7 @@ export default function MedicinesSection({ onOrderMedicine, storeOrders = [], on
                     </button>
 
                     {/* Card Details */}
-                    <div className="flex flex-1 flex-col p-5 sm:p-6">
+                    <div className="flex flex-1 flex-col p-4 sm:p-6">
                       <p className="text-[11px] font-bold uppercase tracking-wider text-[#16A34A]">
                         {product.group}
                       </p>
@@ -556,6 +563,10 @@ export default function MedicinesSection({ onOrderMedicine, storeOrders = [], on
                         {product.desc || product.copy}
                       </p>
 
+                      <button type="button" onClick={() => setSelectedProduct(product)} className="mt-2 inline-flex min-h-11 items-center gap-1 self-start text-xs font-bold text-[#0B3B82] hover:text-[#16A34A]" aria-label={`View details for ${product.title}`}>
+                        View details <ChevronRight className="h-3.5 w-3.5" />
+                      </button>
+
                       {/* Price & Savings */}
                       <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2 border-t border-slate-100 pt-3">
                         <div className="flex items-baseline gap-2">
@@ -574,16 +585,7 @@ export default function MedicinesSection({ onOrderMedicine, storeOrders = [], on
 
                       {/* CTA Button */}
                       <div className="mt-5">
-                        {product.consult ? (
-                          <Link 
-                            to="/consult-sexologist" 
-                            className="w-full inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#0B3B82] to-[#072658] px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow-md transition-all hover:scale-101"
-                          >
-                            <Stethoscope className="h-4 w-4" /> 
-                            <span>Consult to Order</span>
-                            <ArrowRight className="h-3.5 w-3.5" />
-                          </Link>
-                        ) : quantity ? (
+                        {quantity ? (
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <Quantity product={product} quantity={quantity} onChange={changeQuantity} />
                             <button 
@@ -701,8 +703,8 @@ export default function MedicinesSection({ onOrderMedicine, storeOrders = [], on
       </div>
 
       {/* Floating Bottom Bag Button for Mobile */}
-      {totals.count > 0 && !cartOpen && (
-        <div className="store-mobile-cart fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 shadow-xl sm:hidden">
+      {totals.count > 0 && !cartOpen && !selectedProduct && (
+        <div className="store-mobile-cart fixed inset-x-3 z-40 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl md:hidden">
           <button type="button" onClick={openCart} className={`${primary} w-full justify-between`}>
             <span className="inline-flex items-center gap-2">
               <ShoppingBag className="h-4 w-4 text-[#16A34A]" /> View bag ({totals.count})
@@ -713,15 +715,42 @@ export default function MedicinesSection({ onOrderMedicine, storeOrders = [], on
       )}
 
       {/* Product Details Modal */}
-      <Modal isOpen={!!selectedProduct} onClose={closeProduct} title="Product details" maxWidth="max-w-2xl">
+      <Modal
+        isOpen={!!selectedProduct}
+        onClose={closeProduct}
+        title="Product details"
+        maxWidth="max-w-2xl"
+        footer={selectedProduct && (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-lg font-extrabold text-[#0B3B82]">{money(selectedProduct.price)}</span>
+              {selectedQuantity > 0 && <Quantity product={selectedProduct} quantity={selectedQuantity} onChange={changeQuantity} />}
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              {selectedQuantity ? (
+                <button type="button" onClick={openCart} className={secondary}>
+                  <ShoppingBag className="h-4 w-4" /> View bag ({totals.count})
+                </button>
+              ) : (
+                <button type="button" onClick={() => addToCart(selectedProduct)} className={secondary}>
+                  <Plus className="h-4 w-4" /> Add to Bag
+                </button>
+              )}
+              <button type="button" onClick={() => buyNow(selectedProduct)} className={primaryGreen}>
+                Buy Now <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
+      >
         {selectedProduct && (
           <div className="grid gap-6 sm:grid-cols-2">
-            <div className="h-64 w-full rounded-2xl bg-slate-50 flex items-center justify-center overflow-hidden border border-slate-100 relative">
+            <div className="h-48 w-full rounded-2xl bg-slate-50 flex items-center justify-center overflow-hidden border border-slate-100 relative sm:h-64">
               {selectedProduct.image ? (
                 <img 
                   src={selectedProduct.image} 
                   alt={selectedProduct.title} 
-                  className="h-full w-full object-cover" 
+                  className="h-full w-full object-contain"
                 />
               ) : (
                 <ProductArtwork product={selectedProduct} className="min-h-56 rounded-2xl" />
@@ -738,12 +767,8 @@ export default function MedicinesSection({ onOrderMedicine, storeOrders = [], on
                 <p className="text-xs font-bold uppercase tracking-wide text-[#16A34A]">
                   {selectedProduct.group}
                 </p>
-                <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                  selectedProduct.consult
-                    ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                    : 'bg-emerald-50 text-[#15803D] border border-emerald-200'
-                }`}>
-                  {selectedProduct.consult ? 'Doctor Review Required' : 'Ready to Order'}
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-[#15803D]">
+                  Ready to Order
                 </span>
               </div>
               
@@ -785,33 +810,6 @@ export default function MedicinesSection({ onOrderMedicine, storeOrders = [], on
                 </span>
               </div>
               
-              {selectedProduct.consult ? (
-                <Link 
-                  onClick={closeProduct} 
-                  to="/consult-sexologist" 
-                  className={`${primary} w-full`}
-                >
-                  Consult before ordering <ArrowRight className="h-4 w-4" />
-                </Link>
-              ) : (
-                <>
-                  <button 
-                    type="button" 
-                    onClick={() => addToCart(selectedProduct)} 
-                    disabled={(cart.find(line => line.id === selectedProduct.id)?.quantity || 0) >= MAX_QUANTITY} 
-                    className={`${primaryGreen} w-full`}
-                  >
-                    Add to bag <Plus className="h-4 w-4" />
-                  </button>
-                  <button 
-                    type="button" 
-                    onClick={openCart} 
-                    className={`${secondary} mt-2 w-full`}
-                  >
-                    View your bag ({totals.count})
-                  </button>
-                </>
-              )}
             </div>
           </div>
         )}

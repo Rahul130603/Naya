@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef } from 'react';
 import { X } from 'lucide-react';
 
-export default function Modal({ isOpen, onClose, title, subtitle, children, maxWidth = 'max-w-2xl' }) {
+export default function Modal({ isOpen, onClose, title, subtitle, children, footer, maxWidth = 'max-w-2xl' }) {
   const panelRef = useRef(null);
   const titleId = useId();
   // Callers usually pass an inline arrow for onClose, so a new identity arrives on
@@ -48,7 +48,7 @@ export default function Modal({ isOpen, onClose, title, subtitle, children, maxW
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-6">
+    <div className="fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-6">
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity"
@@ -77,6 +77,11 @@ export default function Modal({ isOpen, onClose, title, subtitle, children, maxW
         <div className="min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6 flex-1">
           {children}
         </div>
+        {footer && (
+          <div className="shrink-0 border-t border-slate-200 bg-white px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:px-6">
+            {footer}
+          </div>
+        )}
       </div>
     </div>
   );

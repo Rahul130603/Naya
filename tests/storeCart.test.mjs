@@ -28,9 +28,20 @@ test('delivery becomes free at exactly ₹799', () => {
 test('repeated additions merge and respect the quantity limit', () => {
   assert.deepEqual(normalizeCart([{ id: 'a', quantity: 4 }, { id: 'a', quantity: 9 }], products), [{ id: 'a', quantity: MAX_QUANTITY }]);
 });
-test('corrupt persisted data and consultation products cannot enter the bag', () => {
+test('corrupt persisted data cannot enter the bag', () => {
   assert.deepEqual(normalizeCart({ id: 'a' }, products), []);
-  assert.deepEqual(normalizeCart([null, { id: 'unknown', quantity: 1 }, { id: 'consult', quantity: 1 }, { id: 'a', quantity: Infinity }, { id: 'a', quantity: -2 }], products), []);
+  assert.deepEqual(normalizeCart([null, { id: 'unknown', quantity: 1 }, { id: 'a', quantity: Infinity }, { id: 'a', quantity: -2 }], products), []);
+});
+
+test('all catalog products can be added, restored and included in checkout totals', () => {
+  const cart = normalizeCart([{ id: 'consult', quantity: 2 }, { id: 'a', quantity: 1 }], products);
+  assert.deepEqual(cart, [{ id: 'consult', quantity: 2 }, { id: 'a', quantity: 1 }]);
+  assert.deepEqual(normalizeCart(JSON.parse(JSON.stringify(cart)), products), cart);
+  const totals = cartTotals(cart, products);
+  assert.equal(totals.count, 3);
+  assert.equal(totals.total, 1397);
+  assert.equal(totals.delivery, 0);
+  assert.equal(totals.savings, 1051);
 });
 test('decreasing to zero removes the line and recalculates delivery', () => {
   const cart = [{ id: 'a', quantity: 2 }, { id: 'b', quantity: 1 }];

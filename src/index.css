@@ -2,6 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --mobile-tab-bar-height: 64px;
+}
+
 .booking-schedule-dialog::backdrop {
   background: rgb(15 23 42 / 55%);
   backdrop-filter: blur(4px);
@@ -43,8 +47,13 @@
 
 /* Mobile layout: full-size text inputs avoid focus zoom on iOS. */
 @media (max-width: 767px) {
-  body:has(.store-mobile-cart) aside[aria-label="Naya AI Chat Assistant"] { bottom: 96px; }
-  .storefront:has(.store-mobile-cart) { padding-bottom: 112px; }
+  .store-mobile-cart {
+    bottom: calc(var(--mobile-tab-bar-height) + env(safe-area-inset-bottom) + 20px);
+  }
+  body:has(.store-mobile-cart) aside[aria-label="Naya AI Chat Assistant"] {
+    bottom: calc(var(--mobile-tab-bar-height) + env(safe-area-inset-bottom) + 112px);
+  }
+  .storefront:has(.store-mobile-cart) { padding-bottom: 180px; }
   html { scroll-padding-top: 80px; }
   body { overflow-wrap: break-word; }
   input:not([type="checkbox"]):not([type="radio"]), select, textarea {
