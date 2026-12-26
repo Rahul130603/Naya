@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Room, RoomEvent, Track } from 'livekit-client';
+import { Room, RoomEvent, Track, VideoPresets, VideoQuality } from 'livekit-client';
 import {
   AlertTriangle,
   Check,
@@ -200,7 +200,12 @@ export default function VideoCallRoom({
     if (!navigator.mediaDevices?.getUserMedia) return;
     try {
       const newStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: nextFacing },
+        video: {
+          facingMode: nextFacing,
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+          frameRate: { ideal: 30 },
+        },
         audio: false,
       });
       const newVideoTrack = newStream.getVideoTracks()[0];
@@ -286,7 +291,15 @@ export default function VideoCallRoom({
         return;
       }
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: 'user',
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+            frameRate: { ideal: 30 },
+          },
+          audio: true,
+        });
         if (cancelled) {
           stream.getTracks().forEach((track) => track.stop());
           return;
@@ -322,16 +335,31 @@ export default function VideoCallRoom({
       setTransportMode('livekit');
       setPcState('connecting');
 
-      lkRoom = new Room({ adaptiveStream: true, dynacast: true });
+      lkRoom = new Room({
+        adaptiveStream: true,
+        dynacast: true,
+        videoCaptureDefaults: {
+          resolution: VideoPresets.h720.resolution,
+        },
+        publishDefaults: {
+          simulcast: true,
+          videoCodec: 'vp8',
+          videoEncoding: {
+            maxBitrate: 1_700_000,
+            maxFramerate: 30,
+          },
+        },
+      });
       livekitRoomRef.current = lkRoom;
 
       const syncRemotePresence = () => {
         if (!cancelled) setLivekitPeerPresent(lkRoom.remoteParticipants.size > 0);
       };
 
-      const attachTrack = (track) => {
+      const attachTrack = (track, publication) => {
         if (cancelled) return;
         if (track.kind === Track.Kind.Video && remoteVideoRef.current) {
+          publication?.setVideoQuality?.(VideoQuality.HIGH);
           track.attach(remoteVideoRef.current);
           setLivekitRemoteVideo(true);
         } else if (track.kind === Track.Kind.Audio && remoteAudioRef.current) {
@@ -395,7 +423,7 @@ export default function VideoCallRoom({
         // Attach any tracks already published before we joined.
         lkRoom.remoteParticipants.forEach((participant) => {
           participant.trackPublications.forEach((publication) => {
-            if (publication.track) attachTrack(publication.track);
+            if (publication.track) attachTrack(publication.track, publication);
           });
         });
         syncRemotePresence();
@@ -610,7 +638,7 @@ export default function VideoCallRoom({
             ref={remoteVideoRef}
             autoPlay
             playsInline
-            className={`absolute inset-0 h-full w-full bg-black object-contain ${hasRemoteVideo ? '' : 'pointer-events-none opacity-0'}`}
+            className={`absolute inset-0 h-full w-full bg-black object-cover sm:object-contain ${hasRemoteVideo ? '' : 'pointer-events-none opacity-0'}`}
           />
           <div ref={remoteAudioRef} className="hidden" aria-hidden="true" />
           {hasRemoteVideo ? (
