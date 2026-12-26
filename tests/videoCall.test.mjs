@@ -60,13 +60,20 @@ test('VideoCallRoom includes Audio-Only toggle and LiveKit DataChannel in-call c
   const room = read('src/components/VideoCallRoom.jsx');
   assert.match(room, /RoomEvent\.DataReceived/);
   assert.match(room, /publishData\(/);
-  assert.match(room, /sendSignal\(roomCode, role, 'chat', message\)/);
+  assert.match(room, /sendSignal\(roomCode, role, 'chat', payloadObj\)/);
   assert.match(room, /message\.type === 'chat'/);
   assert.match(room, /absolute inset-0 z-40/);
   assert.match(room, /lg:static/);
   assert.match(room, /toggleAudioOnly/);
   assert.match(room, /aria-label="In-call chat"/);
   assert.match(room, /Audio-Only/);
+  // Full-screen clean UI (top header removed), double blue ticks, and camera flip
+  assert.doesNotMatch(room, /<header\b/);
+  assert.match(room, /read_receipt/);
+  assert.match(room, /CheckCheck/);
+  assert.match(room, /#38BDF8/);
+  assert.match(room, /switchCamera/);
+  assert.match(room, /facingMode/);
 
   assert.match(read('backend/src/services/roomStore.ts'), /'offer' \| 'answer' \| 'candidate' \| 'chat'/);
   assert.match(read('rooms-server/server.mjs'), /\['offer', 'answer', 'candidate', 'chat'\]/);

@@ -3,8 +3,8 @@ import { Room, RoomEvent, Track } from 'livekit-client';
 import {
   AlertTriangle,
   Check,
+  CheckCheck,
   CheckCircle2,
-  Copy,
   Headphones,
   Loader2,
   MessageSquare,
@@ -12,7 +12,7 @@ import {
   MicOff,
   PhoneOff,
   Send,
-  ShieldCheck,
+  SwitchCamera,
   Video as VideoIcon,
   VideoOff,
   X,
@@ -44,22 +44,11 @@ if (TURN_URL) {
 const HEARTBEAT_MS = 4000;
 const SIGNAL_POLL_MS = 800;
 
-const formatDuration = (totalSeconds) => {
-  const pad = (value) => String(value).padStart(2, '0');
-  const hours = Math.floor(totalSeconds / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
-  return hours > 0
-    ? `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`
-    : `${pad(minutes)}:${pad(seconds)}`;
-};
-
 export default function VideoCallRoom({
   roomCode,
   role,
   selfName,
   peerName,
-  appointment,
   defaultCamOn = true,
   onClose,
 }) {
@@ -67,13 +56,12 @@ export default function VideoCallRoom({
   const [micOn, setMicOn] = useState(true);
   const [camOn, setCamOn] = useState(defaultCamOn);
   const [audioOnly, setAudioOnly] = useState(!defaultCamOn);
+  const [facingMode, setFacingMode] = useState('user'); // 'user' | 'environment'
   const [chatOpen, setChatOpen] = useState(false);
   const [chatInput, setChatInput] = useState('');
   const [chatMessages, setChatMessages] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [mediaError, setMediaError] = useState('');
-  const [copied, setCopied] = useState(false);
-  const [tick, setTick] = useState(0);
   const [localStream, setLocalStream] = useState(null);
   const [remoteStream, setRemoteStream] = useState(null);
   const [livekitRemoteVideo, setLivekitRemoteVideo] = useState(false);
@@ -103,10 +91,79 @@ export default function VideoCallRoom({
   const remoteName = peer?.name || peerName || (role === 'doctor' ? 'Patient' : 'Doctor');
   const roomCompleted = room?.status === 'completed' && !effectiveBothPresent;
 
+  const publishChatPayload = useCallback(async (payloadObj) => {
+    const lkRoom = livekitRoomRef.current;
+    let sentLiveKit = false;
+    if (lkRoom?.state === 'connected' && lkRoom.remoteParticipants.size > 0) {
+      try {
+        const payload = new TextEncoder().encode(JSON.stringify(payloadObj));
+        await lkRoom.localParticipant.publishData(payload, { reliable: true });
+        sentLiveKit = true;
+      } catch {
+        sentLiveKit = false;
+      }
+    }
+    // Also persist via room signaling when LiveKit peer isn't connected yet
+    // so whoever joins first (doctor OR patient) can send the first message.
+    if (!sentLiveKit) {
+      await sendSignal(roomCode, role, 'chat', payloadObj);
+    }
+  }, [roomCode, role]);
+
+  const markMessagesSeen = useCallback((ids) => {
+    if (!ids.length) return;
+    void publishChatPayload({ kind: 'read_receipt', ids, by: role });
+  }, [publishChatPayload, role]);
+
+  const handleIncomingChatPacket = useCallback((decoded, fallbackId) => {
+    if (!decoded || typeof decoded !== 'object') return;
+    if (decoded.kind === 'read_receipt' && Array.isArray(decoded.ids)) {
+      const seenSet = new Set(decoded.ids);
+      setChatMessages((prev) =>
+        prev.map((m) => (m.role === role && seenSet.has(m.id) ? { ...m, status: 'seen' } : m)),
+      );
+      return;
+    }
+    if (!decoded.text) return;
+    const msgId = decoded.id || fallbackId || `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const incomingRole = decoded.role === 'doctor' ? 'doctor' : 'patient';
+    setChatMessages((prev) => {
+      if (prev.some((m) => m.id === msgId)) return prev;
+      return [
+        ...prev,
+        {
+          id: msgId,
+          sender: String(decoded.sender || (incomingRole === 'doctor' ? 'Doctor' : 'Patient')).slice(0, 60),
+          role: incomingRole,
+          text: String(decoded.text).slice(0, 500),
+          time: decoded.time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          status: 'seen',
+        },
+      ];
+    });
+    if (incomingRole !== role) {
+      if (chatOpenRef.current) {
+        markMessagesSeen([msgId]);
+      } else {
+        setUnreadCount((c) => c + 1);
+      }
+    }
+  }, [role, markMessagesSeen]);
+
+  // Send read receipts for peer messages when the chat panel opens.
   useEffect(() => {
     chatOpenRef.current = chatOpen;
-    if (chatOpen) setUnreadCount(0);
-  }, [chatOpen]);
+    if (chatOpen) {
+      setUnreadCount(0);
+      const peerIds = chatMessages.filter((m) => m.role !== role && !m.receiptSent).map((m) => m.id);
+      if (peerIds.length) {
+        setChatMessages((prev) =>
+          prev.map((m) => (peerIds.includes(m.id) ? { ...m, receiptSent: true } : m)),
+        );
+        markMessagesSeen(peerIds);
+      }
+    }
+  }, [chatOpen, chatMessages, role, markMessagesSeen]);
 
   useEffect(() => {
     if (chatScrollRef.current) {
@@ -122,6 +179,61 @@ export default function VideoCallRoom({
     });
   }, []);
 
+  const switchCamera = useCallback(async () => {
+    const nextFacing = facingMode === 'user' ? 'environment' : 'user';
+    setFacingMode(nextFacing);
+
+    // 1. LiveKit active track restart
+    const lkRoom = livekitRoomRef.current;
+    if (lkRoom?.state === 'connected') {
+      try {
+        const videoPub = lkRoom.localParticipant.getTrackPublication(Track.Source.Camera);
+        if (videoPub?.track?.restartTrack) {
+          await videoPub.track.restartTrack({ facingMode: nextFacing });
+        }
+      } catch {
+        /* ignore on single-camera devices */
+      }
+    }
+
+    // 2. Local preview + WebRTC fallback track replace
+    if (!navigator.mediaDevices?.getUserMedia) return;
+    try {
+      const newStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: nextFacing },
+        audio: false,
+      });
+      const newVideoTrack = newStream.getVideoTracks()[0];
+      if (!newVideoTrack) return;
+
+      const oldStream = streamRef.current;
+      const oldVideoTrack = oldStream?.getVideoTracks()[0];
+      if (oldVideoTrack) {
+        oldStream.removeTrack(oldVideoTrack);
+        oldVideoTrack.stop();
+      }
+      newVideoTrack.enabled = camOn;
+      if (oldStream) {
+        oldStream.addTrack(newVideoTrack);
+        if (videoRef.current) videoRef.current.srcObject = oldStream;
+        setLocalStream(new MediaStream(oldStream.getTracks()));
+      } else {
+        streamRef.current = newStream;
+        if (videoRef.current) videoRef.current.srcObject = newStream;
+        setLocalStream(newStream);
+      }
+
+      const pc = pcRef.current;
+      if (pc) {
+        const sender = pc.getSenders().find((s) => s.track?.kind === 'video');
+        if (sender) await sender.replaceTrack(newVideoTrack);
+      }
+    } catch {
+      /* revert facing label if device has no secondary camera */
+      setFacingMode(facingMode);
+    }
+  }, [facingMode, camOn]);
+
   const sendChatMessage = useCallback(async (textOverride) => {
     const text = String(textOverride ?? chatInput).trim().slice(0, 500);
     if (!text) return;
@@ -131,23 +243,13 @@ export default function VideoCallRoom({
       role,
       text,
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      status: 'sent',
     };
     setChatMessages((prev) => [...prev, message]);
     if (textOverride === undefined) setChatInput('');
 
-    const lkRoom = livekitRoomRef.current;
-    if (lkRoom?.state === 'connected') {
-      try {
-        const payload = new TextEncoder().encode(JSON.stringify(message));
-        await lkRoom.localParticipant.publishData(payload, { reliable: true });
-      } catch {
-        /* fallback to room signaling below */
-        await sendSignal(roomCode, role, 'chat', message);
-      }
-    } else {
-      await sendSignal(roomCode, role, 'chat', message);
-    }
-  }, [chatInput, selfName, role, roomCode]);
+    await publishChatPayload(message);
+  }, [chatInput, selfName, role, publishChatPayload]);
 
   useEffect(() => subscribeRoomApi(setRoomApiOnline), []);
 
@@ -278,18 +380,7 @@ export default function VideoCallRoom({
         if (cancelled) return;
         try {
           const decoded = JSON.parse(new TextDecoder().decode(payload));
-          if (!decoded?.text) return;
-          setChatMessages((prev) => [
-            ...prev,
-            {
-              id: decoded.id || `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-              sender: String(decoded.sender || (role === 'doctor' ? 'Patient' : 'Doctor')).slice(0, 60),
-              role: decoded.role === 'doctor' ? 'doctor' : 'patient',
-              text: String(decoded.text).slice(0, 500),
-              time: decoded.time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-            },
-          ]);
-          if (!chatOpenRef.current) setUnreadCount((c) => c + 1);
+          handleIncomingChatPacket(decoded);
         } catch {
           /* ignore malformed data packets */
         }
@@ -426,11 +517,9 @@ export default function VideoCallRoom({
     };
   }, [transportMode, bothPresent, role, ensurePeer, localStream, mediaError, roomCode]);
 
-  // Exchange WebRTC offers, answers and ICE candidates through the room API (WebRTC fallback).
+  // Always poll chat & read-receipt signals (and WebRTC signaling in fallback mode)
+  // so either doctor or patient can send the very first message before the peer connects.
   useEffect(() => {
-    if (transportMode !== 'webrtc') return undefined;
-    if (!bothPresent) return undefined;
-
     let cancelled = false;
     let timer = 0;
 
@@ -440,24 +529,12 @@ export default function VideoCallRoom({
         if (cancelled) return;
         lastSignalId.current = Math.max(lastSignalId.current, message.id);
 
-        if (message.type === 'chat' && message.payload?.text) {
-          const decoded = message.payload;
-          setChatMessages((prev) => {
-            if (decoded.id && prev.some((m) => m.id === decoded.id)) return prev;
-            return [
-              ...prev,
-              {
-                id: decoded.id || `sig-${message.id}`,
-                sender: String(decoded.sender || (role === 'doctor' ? 'Patient' : 'Doctor')).slice(0, 60),
-                role: decoded.role === 'doctor' ? 'doctor' : 'patient',
-                text: String(decoded.text).slice(0, 500),
-                time: decoded.time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-              },
-            ];
-          });
-          if (!chatOpenRef.current) setUnreadCount((c) => c + 1);
+        if (message.type === 'chat') {
+          handleIncomingChatPacket(message.payload, `sig-${message.id}`);
           continue;
         }
+
+        if (transportMode !== 'webrtc' || !bothPresent) continue;
 
         const pc = ensurePeer();
         if (!pc) break;
@@ -491,7 +568,7 @@ export default function VideoCallRoom({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [transportMode, bothPresent, roomCode, role, ensurePeer]);
+  }, [transportMode, bothPresent, roomCode, role, ensurePeer, handleIncomingChatPacket]);
 
   // Closing or losing the peer resets the peer connection but keeps the room open.
   useEffect(() => {
@@ -499,24 +576,11 @@ export default function VideoCallRoom({
     pcRef.current?.close();
     pcRef.current = null;
     pendingCandidates.current = [];
-    lastSignalId.current = 0;
     offerSent.current = false;
     setRemoteStream(null);
     setPcState('idle');
     return undefined;
   }, [transportMode, bothPresent]);
-
-  // Call timer starts only when both participants are inside the room.
-  useEffect(() => {
-    if (!effectiveBothPresent) return undefined;
-    const timer = window.setInterval(() => setTick(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [effectiveBothPresent]);
-
-  const connectedSince = effectiveBothPresent
-    ? Math.max(room?.doctor?.joinedAt || 0, room?.patient?.joinedAt || 0)
-    : 0;
-  const seconds = connectedSince ? Math.max(0, Math.floor((tick - connectedSince) / 1000)) : 0;
 
   useEffect(() => {
     const onKeyDown = (event) => {
@@ -531,65 +595,16 @@ export default function VideoCallRoom({
     };
   }, [handleEndCall]);
 
-  const copyRoomCode = async () => {
-    try {
-      await navigator.clipboard?.writeText(roomCode);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      /* clipboard blocked: the code stays visible on screen */
-    }
-  };
-
   return (
     <div className="fixed inset-0 z-[70] flex w-full flex-col overflow-hidden bg-[#050B18] text-white">
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/10 px-3 py-2.5 sm:gap-3 sm:px-6 sm:py-3">
-        <div className="flex items-center gap-3">
-          <span className="grid h-9 w-9 place-items-center rounded-full bg-[#16A34A]/15 text-[#4ADE80]">
-            <ShieldCheck className="h-5 w-5" />
-          </span>
-          <div>
-            <p className="text-sm font-bold">Secure consultation room</p>
-            <p className="text-[11px] text-slate-400">
-              Room #{roomCode}
-              {appointment?.timeSlot ? ` · ${appointment.timeSlot}` : ''} · {transportMode === 'livekit' ? 'LiveKit HD · Encrypted' : 'End-to-end encrypted'}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold ${
-            effectiveBothPresent
-              ? 'bg-emerald-500/15 text-emerald-300'
-              : roomCompleted
-                ? 'bg-slate-500/20 text-slate-300'
-                : 'bg-amber-500/15 text-amber-300'
-          }`}>
-            <span className={`h-1.5 w-1.5 rounded-full ${effectiveBothPresent ? 'bg-emerald-400' : roomCompleted ? 'bg-slate-400' : 'bg-amber-400 animate-pulse'}`} />
-            {effectiveBothPresent ? `Connected · ${formatDuration(seconds)}` : roomCompleted ? 'Consultation completed' : `Waiting for ${peerLabel}`}
-          </span>
-          <button
-            type="button"
-            onClick={copyRoomCode}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1 text-[11px] font-bold text-slate-200 transition hover:bg-white/10"
-          >
-            {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
-            {copied ? 'Copied' : 'Copy room code'}
-          </button>
-          <button type="button" aria-label="Close room" onClick={handleEndCall} className="grid h-8 w-8 place-items-center rounded-full border border-white/15 text-slate-300 transition hover:bg-white/10">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      </header>
-
       {roomApiOnline === false && (
         <div className="shrink-0 border-b border-amber-400/30 bg-amber-500/15 px-3 py-1.5 text-center text-[11px] font-semibold text-amber-200 sm:px-4 sm:py-2 sm:text-xs">
           Video room server is unreachable. Deploy the rooms service and set VITE_ROOM_API_URL before building.
         </div>
       )}
 
-      <main className="relative flex min-h-0 flex-1 items-center justify-center gap-3 p-2 sm:p-4">
-        <div className="relative flex h-full min-h-0 min-w-0 flex-1 max-w-[1400px] items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-[#0B1B3A] via-[#0A1526] to-[#06101F] sm:rounded-3xl">
+      <main className="relative flex min-h-0 flex-1 items-center justify-center gap-3 p-0 sm:p-4">
+        <div className="relative flex h-full min-h-0 min-w-0 flex-1 max-w-[1400px] items-center justify-center overflow-hidden bg-gradient-to-br from-[#0B1B3A] via-[#0A1526] to-[#06101F] sm:rounded-3xl sm:border sm:border-white/10">
           {/* Always mounted so LiveKit TrackSubscribed can attach immediately */}
           <video
             ref={remoteVideoRef}
@@ -712,7 +727,20 @@ export default function VideoCallRoom({
                             : 'rounded-tl-sm bg-white/10 text-slate-100'
                         }`}
                       >
-                        {msg.text}
+                        <span>{msg.text}</span>
+                        {isSelf && (
+                          <span
+                            className="ml-1.5 inline-flex align-middle"
+                            aria-label={msg.status === 'seen' ? 'Seen' : 'Sent'}
+                            title={msg.status === 'seen' ? 'Seen' : 'Sent'}
+                          >
+                            {msg.status === 'seen' ? (
+                              <CheckCheck className="h-3.5 w-3.5 text-[#38BDF8]" />
+                            ) : (
+                              <Check className="h-3.5 w-3.5 text-emerald-100/80" />
+                            )}
+                          </span>
+                        )}
                       </div>
                     </div>
                   );
@@ -778,6 +806,15 @@ export default function VideoCallRoom({
             aria-label={camOn ? 'Turn camera off' : 'Turn camera on'}
           >
             {camOn ? <VideoIcon className="h-5 w-5" /> : <VideoOff className="h-5 w-5" />}
+          </button>
+          <button
+            type="button"
+            onClick={switchCamera}
+            aria-label={facingMode === 'user' ? 'Switch to back camera' : 'Switch to front camera'}
+            title="Switch Camera (Front / Back)"
+            className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white transition hover:bg-white/15"
+          >
+            <SwitchCamera className="h-5 w-5" />
           </button>
           <button
             type="button"
