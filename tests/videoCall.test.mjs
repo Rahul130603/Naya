@@ -110,3 +110,12 @@ test('Argon2id concurrency limiter and ALB-ready roomStore are wired into backen
   assert.match(app, /roomStoreMode:\s*getRoomStoreMode\(\)/);
   assert.match(app, /authQueue:\s*getAuthQueueStats\(\)/);
 });
+
+test('livekit-token and notify email endpoints have strict dedicated rate limiters', () => {
+  const demoRooms = read('backend/src/routes/demoRooms.ts');
+  assert.match(demoRooms, /const livekitTokenLimiter = rateLimit\([\s\S]*?limit:\s*30,/);
+  assert.match(demoRooms, /const notifyLimiter = rateLimit\([\s\S]*?limit:\s*10,/);
+  assert.match(demoRooms, /post\('\/:code\/livekit-token',\s*livekitTokenLimiter,/);
+  assert.match(demoRooms, /post\('\/notify\/welcome',\s*notifyLimiter,/);
+  assert.match(demoRooms, /post\('\/notify\/doctor-approved',\s*notifyLimiter,/);
+});

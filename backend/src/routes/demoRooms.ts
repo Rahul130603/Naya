@@ -32,6 +32,24 @@ const limiter = rateLimit({
   message: { message: 'Video room is receiving too many requests.', code: 'ROOM_RATE_LIMITED' },
 });
 
+const livekitTokenLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 30,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  skip: () => env.isTest,
+  message: { message: 'Too many video token requests. Please wait a moment.', code: 'LIVEKIT_TOKEN_RATE_LIMITED' },
+});
+
+const notifyLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 10,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  skip: () => env.isTest,
+  message: { message: 'Too many email requests. Please try again later.', code: 'NOTIFY_RATE_LIMITED' },
+});
+
 function prune(room: Room) {
   const now = Date.now();
   for (const role of ROLES) {
@@ -64,7 +82,7 @@ function readRole(value: unknown): Role | null {
 
 export const demoRoomsRouter = Router();
 
-demoRoomsRouter.post('/notify/welcome', limiter, async (req, res) => {
+demoRoomsRouter.post('/notify/welcome', notifyLimiter, async (req, res) => {
   const to = typeof req.body?.to === 'string' ? req.body.to.trim() : '';
   const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
   const role = req.body?.role === 'doctor' ? 'doctor' : 'patient';
@@ -85,7 +103,7 @@ demoRoomsRouter.post('/notify/welcome', limiter, async (req, res) => {
   });
 });
 
-demoRoomsRouter.post('/notify/doctor-approved', limiter, async (req, res) => {
+demoRoomsRouter.post('/notify/doctor-approved', notifyLimiter, async (req, res) => {
   const to = typeof req.body?.to === 'string' ? req.body.to.trim() : '';
   const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
   const doctorId = typeof req.body?.doctorId === 'string' ? req.body.doctorId.trim() : '';
@@ -105,7 +123,7 @@ demoRoomsRouter.post('/notify/doctor-approved', limiter, async (req, res) => {
   });
 });
 
-demoRoomsRouter.post('/:code/livekit-token', limiter, async (req, res) => {
+demoRoomsRouter.post('/:code/livekit-token', livekitTokenLimiter, async (req, res) => {
   const { code } = req.params;
   const role = readRole(req.body?.role);
   const name = String(req.body?.name ?? '').trim().slice(0, 80) || (role === 'doctor' ? 'Doctor' : 'Patient');
