@@ -202,8 +202,8 @@ export default function VideoCallRoom({
       const newStream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: nextFacing,
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
+          width: { ideal: 1920 },
+          height: { ideal: 1080 },
           frameRate: { ideal: 30 },
         },
         audio: false,
@@ -294,8 +294,8 @@ export default function VideoCallRoom({
         const stream = await navigator.mediaDevices.getUserMedia({
           video: {
             facingMode: 'user',
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 },
             frameRate: { ideal: 30 },
           },
           audio: true,
@@ -339,13 +339,14 @@ export default function VideoCallRoom({
         adaptiveStream: true,
         dynacast: true,
         videoCaptureDefaults: {
-          resolution: VideoPresets.h720.resolution,
+          resolution: VideoPresets.h1080.resolution,
         },
         publishDefaults: {
           simulcast: true,
           videoCodec: 'vp8',
+          degradationPreference: 'maintain-resolution',
           videoEncoding: {
-            maxBitrate: 1_700_000,
+            maxBitrate: 3_000_000,
             maxFramerate: 30,
           },
         },

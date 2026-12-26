@@ -74,10 +74,11 @@ test('VideoCallRoom includes Audio-Only toggle and LiveKit DataChannel in-call c
   assert.match(room, /#38BDF8/);
   assert.match(room, /switchCamera/);
   assert.match(room, /facingMode/);
-  // HD 720p capture/publish defaults and HIGH remote quality preference
-  assert.match(room, /VideoPresets\.h720/);
+  // Full HD 1080p capture/publish defaults and HIGH remote quality preference
+  assert.match(room, /VideoPresets\.h1080/);
   assert.match(room, /VideoQuality\.HIGH/);
-  assert.match(room, /maxBitrate:\s*1_700_000/);
+  assert.match(room, /maxBitrate:\s*3_000_000/);
+  assert.match(room, /degradationPreference:\s*'maintain-resolution'/);
   assert.match(room, /object-cover sm:object-contain/);
 
   assert.match(read('backend/src/services/roomStore.ts'), /'offer' \| 'answer' \| 'candidate' \| 'chat'/);
