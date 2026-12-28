@@ -22,19 +22,19 @@ const HERO_HEADLINES = [
   {
     first: <>Science-Backed <span className="text-brand-navy">Sexual Wellness</span></>,
     second: <>Reimagined with <span className="text-brand-navy">naya</span><span className="text-brand-green">cura</span></>,
-    banner: '/hero-wellness-banner.jpg',
+    banner: '/hero-wellness-banner.webp',
     positionClass: 'object-[84%_34%] sm:object-[center_38%]',
   },
   {
     first: <>Confidential <span className="text-brand-navy">Sexual Wellness</span></>,
     second: <>Guided by <span className="text-brand-green">Verified Specialists</span></>,
-    banner: '/hero-specialist-banner.jpg',
+    banner: '/hero-specialist-banner.webp',
     positionClass: 'object-[86%_40%] sm:object-[center_48%]',
   },
   {
     first: <>Judgment-Free <span className="text-brand-navy">Intimate Care</span></>,
     second: <>For Your Body and <span className="text-brand-green">Your Pace</span></>,
-    banner: '/hero-care-banner.jpg',
+    banner: '/hero-care-banner.webp',
     positionClass: 'object-[86%_45%] sm:object-[center_52%]',
   },
 ];
@@ -51,6 +51,7 @@ export default function HeroSection({
   const [searchQuery, setSearchQuery] = useState('');
   const [isFocused, setIsFocused] = useState(false);
   const [headlineIndex, setHeadlineIndex] = useState(0);
+  const [secondaryBannersReady, setSecondaryBannersReady] = useState(false);
 
   // Close search dropdown on Escape regardless of which child control has focus.
   useEffect(() => {
@@ -66,6 +67,12 @@ export default function HeroSection({
     window.addEventListener('keydown', handleEscape);
     return () => window.removeEventListener('keydown', handleEscape);
   }, [isFocused]);
+
+  // Defer secondary banner downloads until after first paint so slide 0 loads instantly.
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSecondaryBannersReady(true), 1200);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   // Rotate the two-line hero headline like a short looping reel.
   useEffect(() => {
@@ -133,16 +140,24 @@ export default function HeroSection({
       {/* Full-Width Translucent Hero Banner covering the top hero header area */}
       <div className="relative w-full overflow-hidden pt-8 pb-10 sm:pt-12 sm:pb-14">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden bg-white">
-          {HERO_HEADLINES.map((slide, index) => (
-            <img
-              key={slide.banner}
-              src={slide.banner}
-              alt=""
-              className={`absolute inset-0 h-full w-full object-cover ${slide.positionClass} contrast-[1.04] saturate-[1.06] transition-opacity duration-700 ease-out ${
-                index === headlineIndex ? 'opacity-[0.78] sm:opacity-[0.90]' : 'opacity-0'
-              }`}
-            />
-          ))}
+          {HERO_HEADLINES.map((slide, index) => {
+            if (index > 0 && !secondaryBannersReady && index !== headlineIndex) return null;
+            return (
+              <img
+                key={slide.banner}
+                src={slide.banner}
+                alt=""
+                width={1376}
+                height={768}
+                loading={index === 0 ? 'eager' : 'lazy'}
+                decoding={index === 0 ? 'sync' : 'async'}
+                fetchPriority={index === 0 ? 'high' : 'low'}
+                className={`absolute inset-0 h-full w-full object-cover ${slide.positionClass} contrast-[1.04] saturate-[1.06] transition-opacity duration-700 ease-out ${
+                  index === headlineIndex ? 'opacity-[0.78] sm:opacity-[0.90]' : 'opacity-0'
+                }`}
+              />
+            );
+          })}
           <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent via-78% to-white" />
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_74%_48%_at_50%_44%,rgba(255,255,255,0.52)_0%,rgba(255,255,255,0.16)_60%,transparent_100%)] sm:bg-[radial-gradient(ellipse_36%_56%_at_50%_46%,rgba(255,255,255,0.50)_0%,rgba(255,255,255,0.14)_58%,transparent_100%)]" />
         </div>
