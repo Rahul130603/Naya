@@ -100,3 +100,13 @@ test('MedicinesSection product modal shows trust badges and cart shows free-deli
   assert.match(store, /role="progressbar"/);
   assert.match(store, /Free Express Delivery unlocked!/);
 });
+
+test('IntimacyAssessmentWidget matches each concern to the appropriate specialist', () => {
+  const widget = read('src/components/IntimacyAssessmentWidget.jsx');
+  assert.match(widget, /vaginismus:\s*'dr-meera-nambiar'/);
+  assert.match(widget, /sti:\s*'dr-deepika-ramaswamy'/);
+  assert.match(widget, /libido:\s*'dr-harish-venkatesh'/);
+  assert.match(widget, /phimosis:\s*'dr-harish-venkatesh'/);
+  assert.match(widget, /onStartVideoConsult\(matchedDoctor\)/);
+  assert.doesNotMatch(widget, /onStartVideoConsult\(DOCTORS\[0\]\)/);
+});

@@ -65,7 +65,7 @@ export default function MobileAppSection() {
                   <div className="w-5 h-5 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0">
                     <CheckCircle2 className="w-3.5 h-3.5 text-[#16A34A]" />
                   </div>
-                  <span>60-second instant private call with camera-off audio option</span>
+                  <span>Private audio/video call with camera-off option</span>
                 </div>
                 <div className="flex items-center gap-2.5">
                   <div className="w-5 h-5 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0">
@@ -198,7 +198,7 @@ export default function MobileAppSection() {
                             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping inline-block" />
                             Active Sexologists Online
                           </span>
-                          <span className="bg-white/10 px-2 py-0.5 rounded-full text-white">60s Wait</span>
+                          <span className="bg-white/10 px-2 py-0.5 rounded-full text-white">Online</span>
                         </div>
 
                         <div className="text-sm font-extrabold tracking-tight mt-1">

@@ -29,7 +29,7 @@ export default function VideoConsultPage({
             </span>
             
             <h1 className="text-3xl sm:text-4xl font-extrabold mt-3.5 tracking-tight text-[#0B3B82]">
-              Consult Top Sexologists Online in 60 Seconds
+              Consult Top Sexologists Online Privately
             </h1>
             
             <p className="mt-2.5 text-slate-700 font-semibold text-sm sm:text-base leading-relaxed">

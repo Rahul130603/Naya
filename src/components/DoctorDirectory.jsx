@@ -262,7 +262,7 @@ export default function DoctorDirectory({
                 className="flex items-center gap-2.5 px-6 py-3.5 bg-[#16A34A] hover:bg-[#15803D] text-white font-bold rounded-2xl shadow-md transition-all text-xs"
               >
                 <Video className="w-4 h-4" />
-                <span>Instant Video / Audio Consult in 60s</span>
+                <span>Private Video / Audio Consult</span>
               </MagneticButton>
               <div className="flex items-center gap-2 text-xs font-bold text-slate-700 bg-white px-4 py-2.5 rounded-2xl border border-emerald-200 shadow-sm">
                 <ShieldCheck className="w-4 h-4 text-[#16A34A]" />

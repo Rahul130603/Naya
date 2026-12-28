@@ -112,6 +112,20 @@ const QUESTIONS = [
   }
 ];
 
+const CONCERN_DOCTOR_MAP = {
+  ed: 'dr-arvind-swaminathan',
+  pe: 'dr-arvind-swaminathan',
+  libido: 'dr-harish-venkatesh',
+  vaginismus: 'dr-meera-nambiar',
+  sti: 'dr-deepika-ramaswamy',
+  phimosis: 'dr-harish-venkatesh',
+};
+
+const getMatchedDoctor = (concernId) => {
+  const doctorId = CONCERN_DOCTOR_MAP[concernId];
+  return DOCTORS.find((doc) => doc.id === doctorId) || DOCTORS[0];
+};
+
 export default function IntimacyAssessmentWidget({ onStartVideoConsult }) {
   const [currentStep, setCurrentStep] = useState(0);
   const [selectedAnswers, setSelectedAnswers] = useState({
@@ -144,6 +158,7 @@ export default function IntimacyAssessmentWidget({ onStartVideoConsult }) {
   };
 
   const chosenConcern = selectedAnswers.concern || QUESTIONS[0].options[0];
+  const matchedDoctor = getMatchedDoctor(chosenConcern.id);
 
   return (
     <section className="py-14 bg-white border-b border-slate-100 relative">
@@ -293,7 +308,10 @@ export default function IntimacyAssessmentWidget({ onStartVideoConsult }) {
                   <div className="text-sm font-bold text-[#0B3B82] leading-tight">
                     {chosenConcern.doctorSpecialty}
                   </div>
-                  <div className="text-[11px] text-slate-600 mt-1 flex items-center gap-1">
+                  <div className="text-[11px] font-semibold text-slate-800 mt-1">
+                    Recommended: {matchedDoctor.name}
+                  </div>
+                  <div className="text-[11px] text-slate-600 mt-0.5 flex items-center gap-1">
                     <ShieldCheck className="w-3.5 h-3.5 text-[#16A34A]" />
                     <span>European Board & MCI Certified</span>
                   </div>
@@ -310,11 +328,11 @@ export default function IntimacyAssessmentWidget({ onStartVideoConsult }) {
 
                 <div className="flex items-center gap-3">
                   <MagneticButton
-                    onClick={() => onStartVideoConsult(DOCTORS[0])}
+                    onClick={() => onStartVideoConsult(matchedDoctor)}
                     className="flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-[#16A34A] hover:bg-[#15803D] text-white font-bold text-xs shadow-md transition"
                   >
                     <Video className="w-4 h-4" />
-                    <span>Consult Specialist in 60s (Private Audio/Video)</span>
+                    <span>Consult {matchedDoctor.name} (Private Audio/Video)</span>
                   </MagneticButton>
                 </div>
               </div>

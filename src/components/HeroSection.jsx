@@ -420,7 +420,7 @@ export default function HeroSection({
                   Discreet Online Consult
                 </h3>
                 <p className="mt-1 text-xs text-slate-500 font-medium">
-                  Connect with a clinical sexologist in 60s. Audio/Video option with camera off toggle.
+                  Connect privately with a clinical sexologist. Audio/Video option with camera off toggle.
                 </p>
               </div>
 

@@ -77,7 +77,7 @@ export default function ConditionDetailPage({ onBookAppointment, onStartVideoCon
                 className="px-6 py-3.5 rounded-2xl bg-[#16A34A] hover:bg-[#15803D] text-white font-bold text-xs shadow-md transition flex items-center gap-2 hover:shadow-lg"
               >
                 <Video className="w-4 h-4" />
-                <span>Consult Specialist in 60s (Private Audio/Video)</span>
+                <span>Consult Specialist (Private Audio/Video)</span>
               </MagneticButton>
 
               <div className="flex items-center gap-2 text-xs font-bold text-slate-700 bg-white px-4 py-2.5 rounded-2xl border border-emerald-200 shadow-sm">

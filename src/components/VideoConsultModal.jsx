@@ -101,7 +101,7 @@ export default function VideoConsultModal({ isOpen, onClose, preselectedDoctor =
       isOpen={isOpen}
       onClose={handleEndCall}
       title="Discreet Online Consultation"
-      subtitle="Private 60-second online connection — talk via Video or Audio anytime inside the call"
+      subtitle="Private online consultation — talk via Video or Audio anytime inside the call"
       maxWidth="max-w-xl"
     >
       {step === 'select' && (

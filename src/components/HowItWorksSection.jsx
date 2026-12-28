@@ -20,7 +20,7 @@ const STEPS = [
   {
     step: '01',
     badge: 'Step 1: Private Consultation',
-    title: 'Consult from Home in 60s',
+    title: 'Private Consult from Home',
     subtitle: 'Zero waiting rooms. Camera-off audio supported.',
     desc: 'Connect with verified European Board (FECSM) & MCI registered clinical sexologists. If you feel shy or awkward, switch your camera OFF and talk privately via audio.',
     icon: Video,
@@ -191,7 +191,7 @@ export default function HowItWorksSection({ onStartVideoConsult }) {
               className="px-6 py-3 rounded-2xl bg-[#16A34A] hover:bg-[#15803D] text-white font-bold text-xs shadow-md transition flex items-center gap-2"
             >
               <Video className="w-4 h-4" />
-              <span>Talk to Doctor in 60s</span>
+              <span>Book Private Consultation</span>
             </MagneticButton>
           </div>
         </div>
