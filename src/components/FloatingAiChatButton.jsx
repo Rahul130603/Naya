@@ -9,7 +9,6 @@ import {
   Maximize2,
   Mic,
   RotateCcw,
-  BrainCircuit,
   ShieldCheck,
   X,
 } from 'lucide-react';
@@ -259,10 +258,10 @@ export default function FloatingAiChatButton() {
           aria-label="Open Naya AI quick chat"
           aria-expanded={false}
           title="Ask Naya AI"
-          className="group flex items-center gap-2.5 rounded-full border-2 border-emerald-300 bg-gradient-to-br from-emerald-500 to-teal-700 px-3.5 py-3 text-white shadow-[0_10px_28px_rgba(16,185,129,0.38)] transition-all duration-200 hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B3B82] active:scale-95 md:px-4"
+          className="group flex items-center gap-2.5 rounded-full border-2 border-emerald-300 bg-gradient-to-br from-emerald-500 to-teal-700 py-2 pl-2 pr-3.5 text-white shadow-[0_10px_28px_rgba(16,185,129,0.38)] transition-all duration-200 hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B3B82] active:scale-95 md:pr-4"
         >
-          <span className="relative grid h-7 w-7 place-items-center rounded-full bg-white/15">
-            <BrainCircuit className="h-[18px] w-[18px] stroke-[2.2]" aria-hidden="true" />
+          <span className="relative grid h-10 w-10 place-items-center rounded-full bg-white/15">
+            <img src="/naya-ai-icon.png" alt="" aria-hidden="true" className="h-8 w-8 object-contain brightness-0 invert" />
             <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-teal-700 bg-emerald-300" />
           </span>
           <span className="hidden text-xs font-extrabold tracking-wide sm:inline">
@@ -283,8 +282,8 @@ export default function FloatingAiChatButton() {
       {/* Header */}
       <div className="flex items-center justify-between gap-2 bg-gradient-to-r from-[#0B3B82] to-[#0E4CA8] px-4 py-3 text-white">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl border border-emerald-300/40 bg-emerald-500/20 text-emerald-300">
-            <BrainCircuit className="h-[18px] w-[18px] stroke-[2.2]" aria-hidden="true" />
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-emerald-300/40 bg-emerald-500/20 text-emerald-300">
+            <img src="/naya-ai-icon.png" alt="" aria-hidden="true" className="h-7 w-7 object-contain brightness-0 invert" />
           </span>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
