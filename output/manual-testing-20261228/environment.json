@@ -1,0 +1,19 @@
+{
+  "testedAt": "2026-12-28T06:58:21.183Z",
+  "browser": "Chrome/159.0.8154.113",
+  "mobile": {
+    "width": 390,
+    "height": 844
+  },
+  "desktop": {
+    "width": 1366,
+    "height": 900
+  },
+  "local": "http://127.0.0.1:5173",
+  "live": "https://nayacura.com",
+  "localRevision": "96cc7ff",
+  "localWorkingChanges": [
+    "backend/src/services/messaging.ts"
+  ],
+  "manualReview": "Screenshots reviewed separately. Browser actions driven through isolated Chrome DevTools."
+}

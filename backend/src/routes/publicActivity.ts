@@ -4,6 +4,9 @@ import { asyncHandler, validate } from '../utils/http';
 import { formLimiter } from '../middleware/rateLimit';
 import { recordActivity } from '../services/activity';
 import { normalizePhone } from '../services/messaging';
+import { createHash, randomUUID } from 'node:crypto';
+import { prisma } from '../config/prisma';
+import { ConflictError } from '../utils/errors';
 
 /**
  * Lightweight endpoints the public marketing site calls so every store order and
@@ -42,26 +45,32 @@ publicActivityRouter.post(
   validate(storeOrderSchema),
   asyncHandler(async (req, res) => {
     const input = req.body as z.infer<typeof storeOrderSchema>;
-    const ref = input.reference || reference('NC-ORD');
-
-    await recordActivity({
-      type: 'STORE_ORDER',
-      reference: ref,
-      patientName: input.fullName,
-      phone: normalizePhone(input.phone) ?? input.phone,
-      email: input.email ?? null,
-      summary: `${input.items.length} item${input.items.length === 1 ? '' : 's'} · ₹${input.totalRupees} · ${input.paymentMode === 'COD' ? 'Pay on delivery' : 'Paid online'}`,
-      detail: {
-        items: input.items,
-        totalRupees: input.totalRupees,
-        city: input.city ?? null,
-        postcode: input.postcode ?? null,
-        address: input.address ?? null,
-        paymentMode: input.paymentMode,
-      },
-    });
-
-    res.status(201).json({ reference: ref, message: 'Order received.' });
+    const ref = input.reference || `NC-ORD-${randomUUID()}`;
+    const key = `store-order-receipt:${ref}`;
+    const fingerprint = createHash('sha256').update(JSON.stringify(input)).digest('hex');
+    let receipt = { reference: ref, status: 'Received', createdAt: new Date().toISOString(), fingerprint };
+    try {
+      await prisma.$transaction(async tx => {
+        await tx.platformSetting.create({ data: { key, value: JSON.stringify(receipt) } });
+        await tx.patientActivity.create({ data: {
+          type: 'STORE_ORDER', reference: ref, status: 'RECEIVED',
+          patientName: input.fullName, phone: normalizePhone(input.phone) ?? input.phone,
+          email: input.email ?? null,
+          summary: `${input.items.length} items · ₹${input.totalRupees} · ${input.paymentMode === 'COD' ? 'Payment on delivery' : 'Payment pending verification'}`,
+          detail: { items: input.items, totalRupees: input.totalRupees,
+            city: input.city ?? null, postcode: input.postcode ?? null,
+            address: input.address ?? null, paymentMode: input.paymentMode },
+        } });
+      });
+    } catch (error) {
+      if ((error as { code?: string }).code !== 'P2002') throw error;
+      const existing = await prisma.platformSetting.findUnique({ where: { key } });
+      if (!existing) throw error;
+      const saved = JSON.parse(existing.value) as typeof receipt;
+      if (saved.fingerprint !== fingerprint) throw new ConflictError('This order reference has already been used. Reopen your bag to start a new order.');
+      receipt = saved;
+    }
+    res.status(201).json({ reference: receipt.reference, status: receipt.status, createdAt: receipt.createdAt, message: 'Order received. Fulfilment and delivery details are pending.' });
   }),
 );
 

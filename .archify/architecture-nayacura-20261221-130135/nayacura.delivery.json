@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "454085f7-ec49-4302-97b8-5b517538a03a",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "D:\\NayacuraNew\\.archify\\architecture-nayacura-20261221-130135\\candidate.json",
+  "output": "D:\\NayacuraNew\\.archify\\architecture-nayacura-20261221-130135\\nayacura.html",
+  "specification": {
+    "sha256": "56ec32b861d94171a70394b1eb5366bfddbdb22591c0e719193a13a5623de5ad",
+    "bytes": 7481
+  },
+  "artifact": {
+    "sha256": "d4b5c7857f86aa298c9b441592aab315e313af59f9a14fa78fe46a9f92665591",
+    "bytes": 845219
+  }
+}

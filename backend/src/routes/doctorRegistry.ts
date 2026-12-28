@@ -13,6 +13,8 @@ import {
 } from '../services/passwords';
 import { audit } from '../utils/audit';
 import { asyncHandler, validate } from '../utils/http';
+import { createSession } from '../services/authService';
+import { ForbiddenError } from '../utils/errors';
 
 const GENERIC_LOGIN_ERROR = 'Email or password is incorrect.';
 
@@ -472,10 +474,12 @@ doctorRegistryRouter.post(
         )
       ));
 
-    const { valid, needsUpgrade } = await verifyRegistrySecret(
-      password,
-      matchedEntry?.account ?? null,
-    );
+    const existingUser = matchedEntry?.account
+      ? await prisma.user.findUnique({ where: { email: normalizeRegistryEmail(String(matchedEntry.account.email || '')) }, include: { doctor: true } })
+      : null;
+    const { valid, needsUpgrade } = existingUser
+      ? { valid: await verifyPasswordConstantTime(password, existingUser.passwordHash), needsUpgrade: false }
+      : await verifyRegistrySecret(password, matchedEntry?.account ?? null);
 
     if (!matchedEntry?.account || !valid) {
       await ensureMinimumDuration(startedAt);
@@ -487,6 +491,19 @@ doctorRegistryRouter.post(
     }
 
     const matched = matchedEntry.account;
+    const email = normalizeRegistryEmail(String(matched.email || ''));
+    if (existingUser) {
+      if (existingUser.deletedAt || existingUser.role !== 'DOCTOR' || !existingUser.doctor?.verified || existingUser.doctor.status !== 'VERIFIED') {
+        throw new ForbiddenError('Clinician access requires admin approval.');
+      }
+      if (!await verifyPasswordConstantTime(password, existingUser.passwordHash)) {
+        await ensureMinimumDuration(startedAt);
+        res.status(401).json({ status: 'invalid_credentials', message: GENERIC_LOGIN_ERROR });
+        return;
+      }
+    } else if (!matched.approvedAt) {
+      throw new ForbiddenError('Clinician access requires admin approval.');
+    }
     if (needsUpgrade) {
       const { password: _legacyPassword, ...rest } = matched;
       await prisma.platformSetting.update({
@@ -506,6 +523,25 @@ doctorRegistryRouter.post(
     const merged = profileOverride
       ? { ...matched, ...profileOverride, id: matched.id, email: matched.email }
       : matched;
+    const passwordHash = existingUser?.passwordHash || await hashPassword(password);
+    const user = existingUser || await prisma.user.upsert({
+      where: { email }, update: {},
+      create: { email, name: String(matched.name), role: 'DOCTOR', passwordHash,
+        doctor: { create: {
+          slug: `registry-${String(matched.id).toLowerCase()}`,
+          title: String(matched.specialty || 'Clinician'), gender: 'UNSPECIFIED',
+          bio: '', approach: '', experienceYears: Math.max(0, parseInt(String(matched.experience || 0), 10) || 0),
+          languages: Array.isArray(matched.languages) ? matched.languages.join(', ') : String(matched.languages || 'English'),
+          feePaise: Math.max(0, Math.round(Number(matched.videoFee || matched.fee || 599) * 100)),
+          city: String(matched.city || 'Chennai'), verified: true, status: 'VERIFIED',
+        } },
+      }, include: { doctor: true },
+    });
+    if (user.deletedAt || user.role !== 'DOCTOR' || !user.doctor?.verified || user.doctor.status !== 'VERIFIED'
+      || !await verifyPasswordConstantTime(password, user.passwordHash)) {
+      throw new ForbiddenError('This account could not be verified for clinician access.');
+    }
+    await createSession(req, res, user.id);
     res.json({
       status: 'ok',
       account: {
@@ -623,8 +659,11 @@ doctorRegistryRouter.post(
 
     if (matchedRow) {
       const existing = parseJson<Record<string, unknown>>(matchedRow.value) || {};
-      if (isPasswordHash(existing.passwordHash) || existing.password) {
-        const { valid } = await verifyRegistrySecret(String(input.currentPassword || ''), existing);
+      const coreAccount = await prisma.user.findUnique({ where: { email: normalizedEmail } });
+      if (coreAccount || isPasswordHash(existing.passwordHash) || existing.password) {
+        const valid = coreAccount
+          ? !coreAccount.deletedAt && coreAccount.role === 'DOCTOR' && await verifyPasswordConstantTime(String(input.currentPassword || ''), coreAccount.passwordHash)
+          : (await verifyRegistrySecret(String(input.currentPassword || ''), existing)).valid;
         if (!valid) {
           res.status(400).json({
             code: 'INVALID_CURRENT_PASSWORD',
@@ -634,16 +673,25 @@ doctorRegistryRouter.post(
         }
       }
       const { password: _legacyPassword, ...rest } = existing;
-      await prisma.platformSetting.update({
+      const passwordHash = await hashPassword(input.newPassword);
+      const update = {
         where: { key: matchedRow.key },
         data: {
           value: JSON.stringify({
             ...rest,
-            passwordHash: await hashPassword(input.newPassword),
+            passwordHash,
             passwordUpdatedAt: new Date().toISOString(),
           }),
         },
-      });
+      };
+      if (coreAccount) {
+        await prisma.$transaction(async tx => {
+          await tx.platformSetting.update(update);
+          await tx.user.update({ where: { id: coreAccount.id }, data: { passwordHash } });
+        });
+      } else {
+        await prisma.platformSetting.update(update);
+      }
       res.json({ ok: true, message: 'Password updated successfully.' });
       return;
     }

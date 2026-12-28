@@ -1,20 +1,13 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   Package, 
-  Truck, 
-  CheckCircle2, 
   Clock, 
   MapPin, 
-  Lock, 
   ShieldCheck, 
   Download, 
   Copy, 
   Check, 
-  ChevronRight, 
-  Search,
-  ExternalLink,
   ShoppingBag,
-  AlertCircle,
   Mail
 } from 'lucide-react';
 import Modal from './ui/Modal';
@@ -29,6 +22,9 @@ export default function OrderTrackingModal({
 }) {
   const [activeOrderId, setActiveOrderId] = useState(initialOrderId || (orders[0]?.id || null));
   const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (isOpen) setActiveOrderId(initialOrderId || null);
+  }, [isOpen, initialOrderId]);
 
   // Sync active order if changed
   const currentOrder = orders.find(o => o.id === activeOrderId) || orders[0] || null;
@@ -47,12 +43,15 @@ export default function OrderTrackingModal({
         return 3;
       case 'in transit':
       case 'dispatched':
-        return 2;
+        return 3;
       case 'packed':
+        return 2;
+      case 'received':
         return 1;
       case 'confirmed':
+        return 1;
       default:
-        return 2; // Default realistic preview: In Transit
+        return 0;
     }
   };
 
@@ -100,7 +99,7 @@ export default function OrderTrackingModal({
                       : 'border border-slate-200 bg-white text-slate-600 hover:border-emerald-300'
                   }`}
                 >
-                  {ord.id} • {ord.status || 'In Transit'}
+                  {ord.id} • {ord.status || 'Status pending'}
                 </button>
               ))}
             </div>
@@ -128,19 +127,19 @@ export default function OrderTrackingModal({
                     </div>
 
                     <p className="mt-1 text-xs text-slate-500">
-                      Placed on {new Date(currentOrder.createdAt || Date.now()).toLocaleDateString('en-IN', {
+                      {currentOrder.createdAt ? `Placed on ${new Date(currentOrder.createdAt).toLocaleDateString('en-IN', {
                         day: 'numeric',
                         month: 'short',
                         year: 'numeric',
                         hour: '2-digit',
                         minute: '2-digit'
-                      })}
+                      })}` : 'Order date unavailable'}
                     </p>
                   </div>
 
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 border border-emerald-200 px-3.5 py-1 text-xs font-bold text-[#15803D]">
                     <span className="h-2 w-2 rounded-full bg-[#16A34A] animate-pulse" />
-                    {currentOrder.status || 'In Transit (Discreet Courier)'}
+                    {currentOrder.status || 'Status pending'}
                   </span>
                 </div>
 
@@ -148,88 +147,40 @@ export default function OrderTrackingModal({
                   <div>
                     <span className="text-slate-400 block font-medium">Estimated Delivery</span>
                     <span className="font-bold text-[#0B3B82] text-sm">
-                      {currentOrder.estimatedDelivery || 'Within 24-48 Hours'}
+                      {currentOrder.estimatedDelivery || 'Not confirmed'}
                     </span>
                   </div>
                   <div>
                     <span className="text-slate-400 block font-medium">Tracking AWB</span>
                     <span className="font-bold text-slate-800 font-mono">
-                      {currentOrder.trackingNumber || 'BLUEDART-NY-98214X'}
+                      {currentOrder.trackingNumber || 'Not assigned'}
                     </span>
                   </div>
                   <div>
                     <span className="text-slate-400 block font-medium">Delivery Partner</span>
                     <span className="font-bold text-slate-800">
-                      {currentOrder.carrier || 'Blue Dart Express (Plain Box)'}
+                      {currentOrder.carrier || 'Not assigned'}
                     </span>
                   </div>
                 </div>
               </div>
 
-              {/* Live Visual 4-Step Tracking Timeline */}
               <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
-                <h4 className="text-sm font-bold text-[#0B3B82] mb-5 flex items-center gap-2">
-                  <Truck className="h-4 w-4 text-[#16A34A]" />
-                  Live Delivery Journey & Privacy Status
-                </h4>
-
-                <div className="relative pl-6 space-y-6 before:absolute before:bottom-3 before:left-[11px] before:top-3 before:w-0.5 before:bg-emerald-200">
-                  
-                  {/* Step 1 */}
-                  <div className="relative flex items-start gap-3">
-                    <span className="absolute -left-6 mt-0.5 grid h-6 w-6 place-items-center rounded-full bg-[#16A34A] text-white ring-4 ring-white">
-                      <Check className="h-3.5 w-3.5 stroke-[3]" />
-                    </span>
-                    <div>
-                      <h5 className="text-xs font-bold text-[#0B3B82]">1. Order Confirmed & Clinically Verified</h5>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        Order received in secure medical dispatch queue. Prescription safety check completed.
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Step 2 */}
-                  <div className="relative flex items-start gap-3">
-                    <span className="absolute -left-6 mt-0.5 grid h-6 w-6 place-items-center rounded-full bg-[#16A34A] text-white ring-4 ring-white">
-                      <Check className="h-3.5 w-3.5 stroke-[3]" />
-                    </span>
-                    <div>
-                      <h5 className="text-xs font-bold text-[#0B3B82]">2. Packed in 100% Plain Brown Cardboard Box</h5>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        Double-layered tamper-proof seal applied. Zero mention of "Nayacura", "Sexology", or products on exterior box.
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Step 3 */}
-                  <div className="relative flex items-start gap-3">
-                    <span className="absolute -left-6 mt-0.5 grid h-6 w-6 place-items-center rounded-full bg-emerald-500 text-white ring-4 ring-white animate-pulse">
-                      <Clock className="h-3.5 w-3.5 stroke-[2.5]" />
-                    </span>
-                    <div>
-                      <h5 className="text-xs font-bold text-[#0B3B82]">3. Dispatched in Transit via Express Courier</h5>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        Package moving through regional sorting hub. AWB: <strong className="text-slate-700">{currentOrder.trackingNumber || 'BLUEDART-NY-98214X'}</strong>.
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Step 4 */}
-                  <div className="relative flex items-start gap-3 opacity-60">
-                    <span className="absolute -left-6 mt-0.5 grid h-6 w-6 place-items-center rounded-full bg-slate-200 text-slate-500 ring-4 ring-white">
-                      <MapPin className="h-3.5 w-3.5" />
-                    </span>
-                    <div>
-                      <h5 className="text-xs font-bold text-slate-700">4. Out for Discreet Doorstep Delivery</h5>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        Courier associate in casual attire delivers package directly into your hands.
-                      </p>
-                    </div>
-                  </div>
-
-                </div>
+                <h4 className="mb-5 text-sm font-bold text-[#0B3B82]">Order progress</h4>
+                <ol className="space-y-4">
+                  {['Order received', 'Packed', 'Dispatched', 'Delivered'].map((label, index) => {
+                    const completed = getStepProgress(currentOrder.status) > index;
+                    return (
+                      <li key={label} className="flex items-center gap-3 text-sm">
+                        <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${completed ? 'bg-emerald-100 text-[#15803D]' : 'bg-slate-100 text-slate-400'}`}>
+                          {completed ? <Check className="h-4 w-4" /> : <Clock className="h-4 w-4" />}
+                        </span>
+                        <span className={completed ? 'font-semibold text-slate-800' : 'text-slate-500'}>{label}{!completed && ' — pending'}</span>
+                      </li>
+                    );
+                  })}
+                </ol>
               </div>
-
               {/* Items in Package */}
               <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
                 <h4 className="text-sm font-bold text-[#0B3B82] mb-4 flex items-center justify-between">

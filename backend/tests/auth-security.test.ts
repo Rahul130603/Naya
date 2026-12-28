@@ -51,9 +51,16 @@ const {
   ),
 }));
 
-vi.mock('../src/config/prisma', () => ({
-  prisma: {
+vi.mock('../src/config/prisma', () => {
+  const client = {
     user: {
+      upsert: vi.fn(async ({ where, create }: { where: { email: string }; create: Omit<UserRecord, 'id' | 'deletedAt' | 'doctor'> & { doctor: { create: NonNullable<UserRecord['doctor']> } } }) => {
+        const found = userStore.get(where.email);
+        if (found) return found;
+        const created = { ...create, id: `user-${where.email}`, deletedAt: null, doctor: create.doctor.create } as UserRecord;
+        userStore.set(where.email, created);
+        return created;
+      }),
       findUnique: vi.fn(async ({ where }: { where: { email?: string; id?: string } }) => {
         if (where.email) return userStore.get(where.email) ?? null;
         if (where.id) {
@@ -61,9 +68,14 @@ vi.mock('../src/config/prisma', () => ({
         }
         return null;
       }),
-      update: vi.fn(async () => ({})),
+      update: vi.fn(async ({ where, data }: { where: { id: string }; data: Partial<UserRecord> }) => {
+        const user = [...userStore.values()].find(item => item.id === where.id);
+        if (user) Object.assign(user, data);
+        return user || {};
+      }),
     },
     session: {
+      create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => ({ id: 'registry-session', ...data })),
       findUnique: vi.fn(async ({ where }: { where: { tokenHash: string } }) => {
         return sessionStore.get(where.tokenHash) ?? null;
       }),
@@ -105,8 +117,11 @@ vi.mock('../src/config/prisma', () => ({
         return { key: where.key, value: data.value, updatedAt: new Date() };
       }),
     },
-  },
-}));
+    $transaction: vi.fn(),
+  };
+  client.$transaction.mockImplementation(async callback => callback(client));
+  return { prisma: client };
+});
 
 vi.mock('../src/utils/audit', () => ({
   audit: vi.fn(async () => undefined),
@@ -320,10 +335,21 @@ describe('Auth enumeration and timing-attack protections', () => {
       .send({ identifier: 'legacy@clinic.test', password: 'LegacyPassword1' })
       .expect(200);
     expect(legacyOk.body.status).toBe('ok');
+    expect(legacyOk.headers['set-cookie']).toEqual(expect.arrayContaining([expect.stringContaining('nayacura_session=')]));
 
     const upgraded = JSON.parse(platformSettingStore.get('doctor-registry:acc:NC-DOC-LEGACY')!);
     expect(upgraded.password).toBeUndefined();
     expect(upgraded.passwordHash).toMatch(/^\$argon2id\$/);
+    await request(app).post('/api/doctor-registry/change-password').send({
+      id: 'NC-DOC-LEGACY', email: 'legacy@clinic.test',
+      currentPassword: 'LegacyPassword1', newPassword: 'UpdatedLegacyPassword2',
+    }).expect(200);
+    await request(app).post('/api/doctor-registry/login').send({
+      identifier: 'NC-DOC-LEGACY', password: 'UpdatedLegacyPassword2',
+    }).expect(200);
+    await request(app).post('/api/doctor-registry/login').send({
+      identifier: 'NC-DOC-LEGACY', password: 'LegacyPassword1',
+    }).expect(401);
 
     await request(app)
       .post('/api/doctor-registry/change-password')

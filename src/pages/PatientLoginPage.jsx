@@ -1,19 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
-  EMAIL_ALREADY_USED_MESSAGE,
   GENERIC_LOGIN_ERROR,
   HELLO_EMAIL,
-  checkEmailAvailability,
-  dispatchWelcomeEmail,
-  getDoctorProfileOverride,
   loginDoctorAccount,
   loginPatientAccount,
-  loginPortalAccount,
-  registerPatient,
-  rollbackLocalRegistration,
-  syncPatientToServer,
+  loginAdminConsole,
+  verifyAdminMfa,
 } from '../lib/doctorRegistry';
+import { api } from '../portal/lib/api';
 import { evaluatePasswordStrength } from '../lib/passwordStrength';
 import { 
   Lock, 
@@ -64,7 +59,10 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
   // General Loading & Feedback State
   const [isLoading, setIsLoading] = useState(false);
   const [loginSuccessMessage, setLoginSuccessMessage] = useState(null);
-  const [emailPreviewUrl, setEmailPreviewUrl] = useState(null);
+  const [registrationConsent, setRegistrationConsent] = useState(false);
+  const [mfaState, setMfaState] = useState(null);
+  const [mfaCode, setMfaCode] = useState('');
+  useEffect(() => { setMfaState(null); setMfaCode(''); }, [selectedRole]);
 
   // Update role if pathname changes
   useEffect(() => {
@@ -80,15 +78,6 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
       badgeColor: 'text-[#0B3B82] bg-emerald-50 border-emerald-200',
       title: 'Welcome to Nayacura',
       subtitle: 'Sign in to access your confidential doctor appointments, certified prescriptions, lab reports, and discreet orders.',
-      demoName: 'Suresh Kumar',
-      demoTitle: 'Sign in as Patient',
-      demoUser: {
-        name: 'Suresh Kumar',
-        email: 'suresh.kumar@nayacura.patient',
-        role: 'patient',
-        id: 'NC-PAT-4921',
-        city: 'Chennai'
-      },
       redirectPath: '/patient-dashboard',
       rightBadge: 'Your Private Space, Your Control',
       rightTitle: 'Why Create a Private Patient Account?',
@@ -100,16 +89,6 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
       badgeColor: 'text-purple-800 bg-purple-50 border-purple-200',
       title: 'Clinician Consultation Portal',
       subtitle: 'Sign in to your private clinician suite. Access today’s patient queue, encrypted HD video rooms, and E-Prescription stamping.',
-      demoName: 'Dr. Arvind Swaminathan',
-      demoTitle: 'Sign in as Clinician',
-      demoUser: {
-        name: 'Dr. Arvind Swaminathan',
-        regNo: 'TN-MED-44819',
-        specialty: 'Clinical Sexologist & Andrologist',
-        email: 'dr.arvind@nayacura.clinic',
-        role: 'doctor',
-        clinic: 'Nayacura Men & Women Intimate Health Clinic, Chennai'
-      },
       redirectPath: '/doctor-dashboard',
       rightBadge: 'MCI & NMC Verified Practice',
       rightTitle: 'Nayacura Clinician Telehealth Suite',
@@ -121,14 +100,6 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
       badgeColor: 'text-blue-900 bg-blue-50 border-blue-200',
       title: 'Administration Console',
       subtitle: 'Least-privilege operational access for doctor credentialing, plain-box courier dispatch, and platform security auditing.',
-      demoName: 'Operations Director',
-      demoTitle: 'Sign in as Admin',
-      demoUser: {
-        name: 'Platform Operations Admin',
-        email: 'admin@nayacura.internal',
-        role: 'admin',
-        accessLevel: 'SuperAdmin'
-      },
       redirectPath: '/admin-dashboard',
       rightBadge: 'HIPAA & ISO 27001 Audited',
       rightTitle: 'Operations & Compliance Engine',
@@ -157,101 +128,32 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
     }
   };
 
-  // Handle Patient Email Registration
-  const handlePatientRegister = async (e) => {
-    e?.preventDefault();
+  const handlePatientRegister = async event => {
+    event.preventDefault();
+    if (isLoading) return;
     setEmailError('');
-    setEmailPreviewUrl(null);
-    const cleanEmail = String(email || '').trim().toLowerCase();
-    if (!String(patientName || '').trim()) {
-      setEmailError('Please enter your full name.');
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setEmailError('Please enter a valid email address.');
-      return;
-    }
-    if (!password || password.length < 6) {
-      setEmailError('Password must be at least 6 characters.');
-      return;
-    }
-
+    setIsLoading(true);
     try {
-      setIsLoading(true);
-      const availability = await checkEmailAvailability(cleanEmail);
-      if (!availability.available) {
-        setIsLoading(false);
-        setEmailError(availability.message || EMAIL_ALREADY_USED_MESSAGE);
-        return;
-      }
-
-      const { patient, welcomeMail } = registerPatient({
-        name: patientName,
-        email: cleanEmail,
-        password,
-      });
-
-      const syncRes = await syncPatientToServer(patient);
-      if (syncRes?.conflict) {
-        rollbackLocalRegistration({ patientId: patient.id, mailId: welcomeMail.id });
-        setIsLoading(false);
-        setEmailError(syncRes.message || EMAIL_ALREADY_USED_MESSAGE);
-        return;
-      }
-
-      const emailStatus = await dispatchWelcomeEmail({
-        to: patient.email,
-        name: patient.name,
-        role: 'patient',
-        mailId: welcomeMail.id,
-      });
+      const data = await api('/auth/register', { method: 'POST', body: {
+        name: patientName.trim(), email: email.trim(), password,
+        ageConfirmed: registrationConsent, consent: registrationConsent,
+      } });
+      if (!data?.user) throw new Error('Your account could not be confirmed. Please try again.');
+      onLoginSuccess?.({ ...data.user, role: 'patient' });
+      setLoginSuccessMessage('Your account has been created. Redirecting to your dashboard…');
+      setTimeout(() => navigate('/patient-dashboard'), 900);
+    } catch (error) {
+      setEmailError(error.message || 'Could not create your account.');
+    } finally {
       setIsLoading(false);
-      if (onLoginSuccess) onLoginSuccess(patient);
-      if (emailStatus?.sent) {
-        setLoginSuccessMessage(`Account created! Welcome email sent from ${HELLO_EMAIL} to ${patient.email}. Redirecting...`);
-        setTimeout(() => navigate('/patient-dashboard'), 1200);
-      } else if (emailStatus?.previewUrl) {
-        setEmailPreviewUrl(emailStatus.previewUrl);
-        setLoginSuccessMessage(
-          `Account created! SMTP is not configured for real Gmail delivery yet — a test email preview from ${HELLO_EMAIL} is ready below. Redirecting...`,
-        );
-        setTimeout(() => navigate('/patient-dashboard'), 3200);
-      } else {
-        setLoginSuccessMessage(
-          `Account created & welcome email queued in Outbox (${HELLO_EMAIL} → ${patient.email}). Configure SMTP_HOST/USER/PASS in backend/.env for real inbox delivery.`,
-        );
-        setTimeout(() => navigate('/patient-dashboard'), 2400);
-      }
-    } catch (err) {
-      setIsLoading(false);
-      setEmailError(err?.message || 'Could not create your account.');
     }
   };
-
   const completeLogin = (userObj, redirectTo) => {
     if (onLoginSuccess) onLoginSuccess(userObj);
     setLoginSuccessMessage(`Signed in securely as ${userObj.name}! Redirecting...`);
     setTimeout(() => navigate(redirectTo), 900);
   };
 
-  // Explicit demo sign-in (never triggered by entering invalid credentials)
-  const handleDemoLogin = () => {
-    setEmailError('');
-    setIsLoading(true);
-    setTimeout(() => {
-      setIsLoading(false);
-      const demoEmail = currentConfig.demoUser.email;
-      const override = selectedRole === 'doctor'
-        ? getDoctorProfileOverride(demoEmail, currentConfig.demoUser.name)
-        : null;
-      const userObj = {
-        ...currentConfig.demoUser,
-        ...(override || {}),
-        email: demoEmail,
-      };
-      completeLogin(userObj, currentConfig.redirectPath);
-    }, 400);
-  };
 
   // Handle Email & Password Login
   const handleEmailLogin = async (e) => {
@@ -310,13 +212,16 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
       return;
     }
 
-    const adminResult = await loginPortalAccount({
+    const adminResult = await loginAdminConsole({
       email,
       password,
-      role: 'ADMIN',
-      skipMfa: true,
     });
     setIsLoading(false);
+    if (adminResult.status === 'mfa_required') {
+      setMfaState(adminResult);
+      setPassword('');
+      return;
+    }
     if (adminResult.status === 'ok' && adminResult.user) {
       completeLogin(
         {
@@ -450,19 +355,7 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
                       <CheckCircle2 className="h-5 w-5 text-[#16A34A] shrink-0 mt-0.5" />
                       <span>{loginSuccessMessage}</span>
                     </div>
-                    {emailPreviewUrl && (
-                      <div className="pl-8">
-                        <a
-                          href={emailPreviewUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-white border border-emerald-300 px-3 py-1.5 text-xs font-extrabold text-[#0B3B82] hover:bg-emerald-100 transition"
-                        >
-                          <Mail className="h-3.5 w-3.5 text-[#16A34A]" />
-                          Open Test Email Preview (from {HELLO_EMAIL})
-                        </a>
-                      </div>
-                    )}
+
                   </div>
                 )}
 
@@ -504,7 +397,35 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
 
                 {/* Form Body */}
                 <div className="mt-6">
-                  {selectedRole === 'patient' && patientAuthMode === 'register' ? (
+                  {mfaState ? (
+                    <form onSubmit={async event => {
+                      event.preventDefault();
+                      setIsLoading(true);
+                      setEmailError('');
+                      try {
+                        const result = await verifyAdminMfa({ challenge: mfaState.challenge, code: mfaCode.trim() });
+                        if (result.status !== 'ok') throw new Error(result.message);
+                        setMfaState(null);
+                        setMfaCode('');
+                        completeLogin({ ...result.user, role: 'admin' }, '/admin-dashboard');
+                      } catch (error) { setEmailError(error.message || 'Verification failed.'); }
+                      finally { setIsLoading(false); }
+                    }} className="space-y-4">
+                      <p className="text-sm text-slate-700">Enter the code from your authenticator app.</p>
+                      {mfaState.enrollmentRequired && mfaState.enrollment && (
+                        <div className="space-y-2 rounded-xl border border-slate-200 p-3 text-sm">
+                          <p>Add this account to your authenticator app using this setup key:</p>
+                          <code className="break-all">{mfaState.enrollment.secret}</code>
+                        </div>
+                      )}
+                      <label className="block text-sm font-semibold">Authenticator code
+                        <input required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={mfaCode} onChange={event => setMfaCode(event.target.value)} className="mt-2 w-full rounded-xl border p-3" />
+                      </label>
+                      {emailError && <p role="alert" className="text-sm text-red-700">{emailError}</p>}
+                      <button type="submit" disabled={isLoading} className="w-full rounded-xl bg-brand-navy p-3 font-bold text-white">{isLoading ? 'Verifying…' : 'Verify and sign in'}</button>
+                      <button type="button" onClick={() => { setMfaState(null); setMfaCode(''); setEmailError(''); }} className="w-full p-3 text-sm text-brand-navy">Back to sign in</button>
+                    </form>
+                  ) : selectedRole === 'patient' && patientAuthMode === 'register' ? (
                     <form onSubmit={handlePatientRegister} className="space-y-4">
                       <div>
                         <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
@@ -568,7 +489,7 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
                           <input
                             id="register-password"
                             type={showPassword ? 'text' : 'password'}
-                            placeholder="Minimum 6 characters"
+                            placeholder="10+ characters, with a letter and number"
                             value={password}
                             onChange={(e) => {
                               setPassword(e.target.value);
@@ -579,6 +500,9 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
                             onBlur={() => setCapsLockOn(false)}
                             className="w-full pl-10 pr-11 py-3 rounded-2xl border border-slate-200 text-sm font-semibold text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#16A34A]/20 focus:border-[#16A34A] transition-all bg-slate-50/50 focus:bg-white"
                             required
+                            minLength={10}
+                            maxLength={128}
+                            pattern="(?=.*[A-Za-z])(?=.*[0-9]).{10,128}"
                           />
                           <button
                             type="button"
@@ -613,7 +537,7 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
                             </div>
                             <div className="flex flex-wrap gap-1.5 text-[10px] font-semibold">
                               {[
-                                { ok: passwordStrength.checks.minLength, text: '8+ chars' },
+                                { ok: password.length >= 10, text: '10+ chars' },
                                 { ok: passwordStrength.checks.hasLowerAndUpper, text: 'Upper & lower' },
                                 { ok: passwordStrength.checks.hasNumber, text: 'Number' },
                                 { ok: passwordStrength.checks.hasSymbol, text: 'Symbol' },
@@ -640,6 +564,10 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
                         )}
                       </div>
 
+                      <label className="flex items-start gap-2 text-xs leading-relaxed text-slate-600">
+                        <input type="checkbox" required checked={registrationConsent} onChange={event => setRegistrationConsent(event.target.checked)} className="mt-0.5" />
+                        <span>I am 18 or older and agree to the <Link to="/legal/terms" className="underline">terms</Link> and <Link to="/legal/privacy" className="underline">privacy notice</Link>.</span>
+                      </label>
                       <button
                         type="submit"
                         disabled={isLoading}
@@ -649,7 +577,7 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
                           <RefreshCw className="h-4 w-4 animate-spin text-white" />
                         ) : (
                           <>
-                            <span>Create Account &amp; Send Welcome Mail</span>
+                            <span>Create Account</span>
                             <ArrowRight className="h-4 w-4" />
                           </>
                         )}
@@ -659,17 +587,17 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
                     <form onSubmit={handleEmailLogin} className="space-y-4">
                       <div>
                         <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
-                          {selectedRole === 'admin' ? 'Administrator Email' : selectedRole === 'doctor' ? 'Doctor Email Address' : 'Email Address'}
+                          {selectedRole === 'admin' ? 'Administrator Email' : selectedRole === 'doctor' ? 'Doctor Email or ID' : 'Email Address'}
                         </label>
                         <div className="relative">
                           <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                           <input
-                            type="email"
+                            type={selectedRole === 'doctor' ? 'text' : 'email'}
                             placeholder={
                               selectedRole === 'admin'
-                                ? 'admin@nayacura.internal'
+                                ? 'Enter your administrator email'
                                 : selectedRole === 'doctor'
-                                  ? 'dr.arvind@nayacura.clinic'
+                                  ? 'Email address or Doctor ID'
                                   : 'you@example.com'
                             }
                             value={email}
@@ -749,26 +677,6 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
                         )}
                       </button>
 
-                      <div className="pt-1">
-                        <div className="flex items-center justify-between gap-3 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 px-3.5 py-2.5">
-                          <div className="flex min-w-0 items-center gap-2">
-                            <span className="shrink-0 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
-                              Demo Access
-                            </span>
-                            <span className="truncate text-[11px] font-medium text-slate-500">
-                              Preview {selectedRole} workspace
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            disabled={isLoading}
-                            onClick={handleDemoLogin}
-                            className="shrink-0 text-xs font-bold text-[#0B3B82] transition hover:text-[#16A34A] hover:underline disabled:opacity-50"
-                          >
-                            Launch demo →
-                          </button>
-                        </div>
-                      </div>
 
                       {selectedRole === 'doctor' && (
                         <p className="mt-4 text-center text-xs font-semibold text-slate-500">

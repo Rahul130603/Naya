@@ -1,0 +1,13 @@
+{
+  "migrations": [
+    "20261111000000_init",
+    "20261127000000_patient_activity",
+    "20261228000000_complete_runtime_schema"
+  ],
+  "duplicateOrderReferences": 0,
+  "persistedTestRecords": {
+    "tickets": "2",
+    "orders": "3",
+    "sessions": "6"
+  }
+}

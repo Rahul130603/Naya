@@ -416,6 +416,54 @@ export async function sendBookingNotifications(
   return { phone, sms, whatsapp };
 }
 
+async function deliverViaMetaWhatsAppText(
+  toE164: string,
+  body: string,
+): Promise<NotificationResult> {
+  const token = env.WHATSAPP_CLOUD_TOKEN as string;
+  const phoneId = env.WHATSAPP_PHONE_NUMBER_ID as string;
+  const toDigits = toE164.replace(/\D/g, '');
+  const endpoint = `https://graph.facebook.com/v21.0/${encodeURIComponent(phoneId)}/messages`;
+  try {
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp',
+        to: toDigits,
+        type: 'text',
+        text: { preview_url: false, body },
+      }),
+      signal: AbortSignal.timeout(12_000),
+    });
+    const payload = (await response.json().catch(() => ({}))) as {
+      messages?: Array<{ id?: string }>;
+      error?: { message?: string };
+    };
+    if (!response.ok || !payload.messages?.[0]?.id) {
+      const errMsg = payload.error?.message || '';
+      logger.warn('notification.meta_whatsapp_text_failed', { status: response.status, error: errMsg });
+      return {
+        channel: 'WHATSAPP',
+        delivered: false,
+        mode: 'failed',
+        reason: errMsg ? `META: ${errMsg.slice(0, 120)}` : `META_${response.status}`,
+      };
+    }
+    const msgId = payload.messages[0].id ?? null;
+    logger.info('notification.sent', { channel: 'WHATSAPP', provider: 'meta-direct', providerId: msgId });
+    return { channel: 'WHATSAPP', delivered: true, mode: 'meta', providerId: msgId };
+  } catch (error) {
+    logger.warn('notification.meta_whatsapp_text_error', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return { channel: 'WHATSAPP', delivered: false, mode: 'failed', reason: 'PROVIDER_UNREACHABLE' };
+  }
+}
+
 export async function sendDirectNotification(input: {
   to: string;
   smsBody: string;
@@ -436,7 +484,9 @@ export async function sendDirectNotification(input: {
     env.fast2smsConfigured
       ? deliverViaFast2Sms(phone, input.smsBody)
       : deliverViaTwilio({ channel: 'SMS', to: phone, body: input.smsBody }),
-    deliverViaTwilio({ channel: 'WHATSAPP', to: phone, body: waBody }),
+    env.metaWhatsappConfigured
+      ? deliverViaMetaWhatsAppText(phone, waBody)
+      : deliverViaTwilio({ channel: 'WHATSAPP', to: phone, body: waBody }),
   ]);
   return { phone, sms, whatsapp };
 }

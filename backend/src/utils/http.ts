@@ -55,6 +55,13 @@ export function errorHandler(
 
   // Prisma errors are transformed without exposing database internals.
   const prismaCode = (error as { code?: string })?.code;
+  if (prismaCode === 'P2021' || prismaCode === 'P2022') {
+    logger.error('database.schema_unavailable', { path: req.path, code: prismaCode });
+    return res.status(503).json({
+      message: 'This service is temporarily unavailable. Please try again later.',
+      code: 'DATABASE_SCHEMA_UNAVAILABLE',
+    });
+  }
   if (prismaCode === 'P2002') {
     return res.status(409).json({
       message: 'That record already exists. Please check the information and try again.',

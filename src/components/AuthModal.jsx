@@ -3,16 +3,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Mail, Lock, User, ArrowRight, ShieldCheck, CheckCircle2, Stethoscope } from 'lucide-react';
 import Modal from './ui/Modal';
 import {
-  EMAIL_ALREADY_USED_MESSAGE,
   GENERIC_LOGIN_ERROR,
   HELLO_EMAIL,
-  checkEmailAvailability,
-  dispatchWelcomeEmail,
   loginPatientAccount,
-  registerPatient,
-  rollbackLocalRegistration,
-  syncPatientToServer,
 } from '../lib/doctorRegistry';
+import { api } from '../portal/lib/api';
 
 export default function AuthModal({ isOpen, onClose, onLoginSuccess }) {
   const navigate = useNavigate();
@@ -23,13 +18,12 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [welcomeNotice, setWelcomeNotice] = useState('');
-  const [welcomePreviewUrl, setWelcomePreviewUrl] = useState('');
+  const [consent, setConsent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
-    setWelcomePreviewUrl('');
     const cleanEmail = email.trim().toLowerCase();
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
@@ -42,54 +36,20 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess }) {
     }
 
     if (mode === 'register') {
-      if (!name.trim()) {
-        setError('Please enter your full name.');
-        return;
-      }
+      setSubmitting(true);
       try {
-        setSubmitting(true);
-        const availability = await checkEmailAvailability(cleanEmail);
-        if (!availability.available) {
-          setSubmitting(false);
-          setError(availability.message || EMAIL_ALREADY_USED_MESSAGE);
-          return;
-        }
-        const { patient, welcomeMail } = registerPatient({ name, email: cleanEmail, password });
-        const syncRes = await syncPatientToServer(patient);
-        if (syncRes?.conflict) {
-          rollbackLocalRegistration({ patientId: patient.id, mailId: welcomeMail.id });
-          setSubmitting(false);
-          setError(syncRes.message || EMAIL_ALREADY_USED_MESSAGE);
-          return;
-        }
-        const emailStatus = await dispatchWelcomeEmail({
-          to: patient.email,
-          name: patient.name,
-          role: 'patient',
-          mailId: welcomeMail.id,
-        });
-        setSubmitting(false);
-        if (emailStatus?.sent) {
-          setWelcomeNotice(`Welcome email sent from ${HELLO_EMAIL} to ${patient.email}`);
-        } else if (emailStatus?.previewUrl) {
-          setWelcomePreviewUrl(emailStatus.previewUrl);
-          setWelcomeNotice(`Account created! Test email preview ready (add SMTP credentials in backend/.env for real Gmail delivery).`);
-        } else {
-          setWelcomeNotice(`Account created & saved in Outbox (${HELLO_EMAIL}). Add SMTP credentials in backend/.env for real inbox delivery.`);
-        }
-        setTimeout(() => {
-          onLoginSuccess(patient);
-          setWelcomeNotice('');
-          setWelcomePreviewUrl('');
-          onClose();
-        }, emailStatus?.previewUrl ? 2600 : 1200);
-      } catch (err) {
-        setSubmitting(false);
-        setError(err?.message || 'Could not register account.');
-      }
+        const data = await api('/auth/register', { method: 'POST', body: {
+          name: name.trim(), email: cleanEmail, password,
+          ageConfirmed: consent, consent,
+        } });
+        if (!data?.user) throw new Error('Your account could not be confirmed. Please try again.');
+        onLoginSuccess({ ...data.user, role: 'patient' });
+        setWelcomeNotice('Your account has been created.');
+        onClose();
+      } catch (err) { setError(err.message || 'Could not register account.'); }
+      finally { setSubmitting(false); }
       return;
     }
-
     // Email Sign In
     try {
       setSubmitting(true);
@@ -194,16 +154,7 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess }) {
                   <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
                   <span>{welcomeNotice}</span>
                 </div>
-                {welcomePreviewUrl && (
-                  <a
-                    href={welcomePreviewUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-block pl-6 text-[11px] font-extrabold text-[#0B3B82] underline hover:text-[#16A34A]"
-                  >
-                    Open Test Email Preview →
-                  </a>
-                )}
+
               </div>
             )}
 
@@ -218,7 +169,7 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess }) {
                     placeholder="e.g. Karthik S."
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="w-full text-xs pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-green"
+                    className="w-full text-xs pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-green focus:ring-2 focus:ring-brand-green"
                   />
                 </div>
               </div>
@@ -237,7 +188,7 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess }) {
                     setEmail(e.target.value);
                     if (error) setError('');
                   }}
-                  className={`w-full text-xs pl-10 pr-4 py-2.5 rounded-xl border focus:outline-none focus:ring-2 ${
+                  className={`w-full text-xs pl-10 pr-4 py-2.5 rounded-xl border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-green focus:ring-2 ${
                     /already used|valid email/i.test(error)
                       ? 'border-red-500 focus:ring-red-200'
                       : 'border-slate-200 focus:ring-brand-green'
@@ -253,20 +204,26 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess }) {
                 <input
                   type="password"
                   required
-                  placeholder="Minimum 6 characters"
+                  placeholder={mode === 'register' ? '10+ characters, with a letter and number' : 'Enter password'}
+                  minLength={mode === 'register' ? 10 : 1}
+                  maxLength={128}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full text-xs pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-green"
+                  className="w-full text-xs pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-green focus:ring-2 focus:ring-brand-green"
                 />
               </div>
             </div>
 
+            {mode === 'register' && <label className="flex items-start gap-2 text-xs leading-relaxed text-slate-600">
+              <input type="checkbox" required checked={consent} onChange={event => setConsent(event.target.checked)} className="mt-0.5" />
+              <span>I am 18 or older and agree to the <Link to="/legal/terms">terms</Link> and <Link to="/legal/privacy">privacy notice</Link>.</span>
+            </label>}
             <button
               type="submit"
               disabled={submitting}
               className="w-full py-3 rounded-xl bg-brand-navy hover:bg-brand-navy-dark disabled:opacity-60 text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-1.5"
             >
-              <span>{submitting ? (mode === 'register' ? 'Creating Account & Sending Mail...' : 'Signing In...') : mode === 'register' ? 'Register & Send Welcome Email' : 'Sign In with Email'}</span>
+              <span>{submitting ? (mode === 'register' ? 'Creating account…' : 'Signing in…') : mode === 'register' ? 'Create account' : 'Sign in with email'}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
 

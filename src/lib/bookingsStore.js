@@ -64,14 +64,19 @@ export function listDoctorBookings(doctorName) {
   );
 }
 
-export async function hydrateDoctorBookings(doctorName) {
+export async function hydrateDoctorBookings(doctorName, { onError } = {}) {
   if (!hasWindow() || !doctorName) return [];
   try {
     const response = await fetch(
       `/api/booking-requests?doctorName=${encodeURIComponent(doctorName)}`,
       { credentials: 'include', cache: 'no-store' },
     );
-    if (!response.ok) return listDoctorBookings(doctorName);
+    if (!response.ok) {
+      onError?.(response.status === 401 || response.status === 403
+        ? 'Your clinician session could not be verified. Please sign in again.'
+        : 'Booking requests could not be loaded. We will retry automatically.');
+      return listDoctorBookings(doctorName);
+    }
     const data = await response.json();
     const remote = Array.isArray(data?.bookings) ? data.bookings : [];
     const target = normalizeDoctorName(doctorName);
@@ -83,8 +88,10 @@ export async function hydrateDoctorBookings(doctorName) {
     const existingForDoctor = listDoctorBookings(doctorName);
     const mergedForDoctor = mergeBookings(remote, existingForDoctor);
     writeStoredBookings([...mergedForDoctor, ...otherDoctorItems]);
+    onError?.('');
     return mergedForDoctor;
   } catch {
+    onError?.('Booking requests are currently unreachable. We will retry automatically.');
     return listDoctorBookings(doctorName);
   }
 }

@@ -1,0 +1,309 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Nayacura system architecture",
+    "locale": "en",
+    "output": ".archify/architecture-nayacura-20261221-130135/nayacura.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/Rahul130603/Naya.git",
+      "revision": "a76afe3983b70b596b76d0fffd667494303c58b0",
+      "provider": "github"
+    }
+  },
+  "components": [
+    {
+      "id": "visitors",
+      "type": "external",
+      "label": "People",
+      "sublabel": "Visitors, patients, clinicians, admins",
+      "pos": [
+        40,
+        200
+      ],
+      "size": [
+        188,
+        72
+      ],
+      "sources": [
+        {
+          "path": "src/App.jsx",
+          "line": 262,
+          "end_line": 378,
+          "label": "Login and dashboard entry points"
+        }
+      ]
+    },
+    {
+      "id": "website",
+      "type": "frontend",
+      "label": "React website",
+      "sublabel": "Public pages, dashboards, AI portal",
+      "pos": [
+        350,
+        200
+      ],
+      "size": [
+        195,
+        72
+      ],
+      "sources": [
+        {
+          "path": "src/App.jsx",
+          "line": 143,
+          "end_line": 155,
+          "label": "Portal entry"
+        },
+        {
+          "path": "src/App.jsx",
+          "line": 176,
+          "end_line": 260,
+          "label": "Public site routes"
+        },
+        {
+          "path": "src/portal/lib/api.ts",
+          "line": 417,
+          "end_line": 478,
+          "label": "AI API and streaming"
+        }
+      ]
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "Express API",
+      "sublabel": "Accounts, booking, records, AI",
+      "pos": [
+        675,
+        200
+      ],
+      "size": [
+        195,
+        72
+      ],
+      "sources": [
+        {
+          "path": "backend/src/app.ts",
+          "line": 82,
+          "end_line": 124,
+          "label": "API middleware and route mounts"
+        },
+        {
+          "path": "backend/src/routes/appointments.ts",
+          "line": 217,
+          "end_line": 289,
+          "label": "Appointment and payment writes"
+        },
+        {
+          "path": "backend/src/services/medicalDocuments.ts",
+          "line": 64,
+          "end_line": 85,
+          "label": "Document bytes and metadata"
+        }
+      ]
+    },
+    {
+      "id": "postgres",
+      "type": "database",
+      "label": "PostgreSQL",
+      "sublabel": "Prisma models and migrations",
+      "pos": [
+        1000,
+        200
+      ],
+      "size": [
+        174,
+        72
+      ],
+      "sources": [
+        {
+          "path": "backend/prisma/schema.postgresql.prisma",
+          "line": 1,
+          "end_line": 10,
+          "label": "PostgreSQL connection"
+        },
+        {
+          "path": "backend/prisma/schema.postgresql.prisma",
+          "line": 243,
+          "end_line": 283,
+          "label": "Appointment model"
+        },
+        {
+          "path": "backend/prisma/schema.postgresql.prisma",
+          "line": 396,
+          "end_line": 421,
+          "label": "Chat and message models"
+        }
+      ]
+    },
+    {
+      "id": "uploads",
+      "type": "database",
+      "label": "Document storage",
+      "sublabel": "Server upload directory",
+      "pos": [
+        675,
+        40
+      ],
+      "size": [
+        195,
+        64
+      ],
+      "sources": [
+        {
+          "path": "backend/src/services/medicalDocuments.ts",
+          "line": 64,
+          "end_line": 85,
+          "label": "Files and database metadata"
+        },
+        {
+          "path": "backend/src/services/clinicianApplicationDocuments.ts",
+          "line": 15,
+          "end_line": 28,
+          "label": "Clinician resume files"
+        }
+      ]
+    },
+    {
+      "id": "ai-provider",
+      "type": "cloud",
+      "label": "AI model provider",
+      "sublabel": "OpenAI-compatible endpoint",
+      "pos": [
+        675,
+        385
+      ],
+      "size": [
+        195,
+        68
+      ],
+      "sources": [
+        {
+          "path": "backend/src/routes/ai.ts",
+          "line": 408,
+          "end_line": 437,
+          "label": "Server-side model request"
+        },
+        {
+          "path": "backend/src/routes/ai.ts",
+          "line": 598,
+          "end_line": 615,
+          "label": "Provider or local reply"
+        }
+      ]
+    },
+    {
+      "id": "demo-rooms",
+      "type": "backend",
+      "label": "Demo room relay",
+      "sublabel": "In-memory WebRTC signaling",
+      "pos": [
+        350,
+        385
+      ],
+      "size": [
+        195,
+        68
+      ],
+      "sources": [
+        {
+          "path": "src/lib/videoRoom.js",
+          "line": 1,
+          "end_line": 6,
+          "label": "Configurable relay address"
+        },
+        {
+          "path": "src/lib/videoRoom.js",
+          "line": 159,
+          "end_line": 178,
+          "label": "Signaling calls"
+        },
+        {
+          "path": "rooms-server/server.mjs",
+          "line": 32,
+          "end_line": 48,
+          "label": "Standalone relay"
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "open-site",
+      "from": "visitors",
+      "to": "website",
+      "label": "Use browser",
+      "variant": "emphasis"
+    },
+    {
+      "id": "call-api",
+      "from": "website",
+      "to": "api",
+      "label": "HTTP /api",
+      "variant": "emphasis"
+    },
+    {
+      "id": "use-db",
+      "from": "api",
+      "to": "postgres",
+      "label": "Read/write via Prisma",
+      "variant": "default"
+    },
+    {
+      "id": "store-files",
+      "from": "api",
+      "to": "uploads",
+      "label": "Write document files",
+      "variant": "default"
+    },
+    {
+      "id": "generate-answer",
+      "from": "api",
+      "to": "ai-provider",
+      "label": "Chat stream if configured",
+      "variant": "default"
+    },
+    {
+      "id": "signal-room",
+      "from": "website",
+      "to": "demo-rooms",
+      "label": "Demo room signaling",
+      "variant": "default"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Website and portal",
+      "items": [
+        "The public site owns discovery, wellness pages and the main dashboards.",
+        "The host app mounts the TypeScript portal for AI and selected account/legal routes. Portal route declarations alone do not make other screens reachable."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Care workflow",
+      "items": [
+        "The appointment API owns slots, payment state and consultation records. Razorpay and LiveKit are optional integrations.",
+        "There is also a public booking-request flow. Some booking UI data and storefront state are browser-local."
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Naya AI",
+      "items": [
+        "Chat supports English, Tamil and Tanglish. The backend checks emergency and medication keywords before using the model.",
+        "With login plus the request consent flag, the backend stores encrypted message bodies. Backend and browser fallback replies can appear when live generation is unavailable."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Deployment",
+      "items": [
+        "The full application needs Express and PostgreSQL. Production Express can serve the built website.",
+        "The Render blueprint provisions only the static website and demo relay. The main API and database must be provisioned separately."
+      ]
+    }
+  ]
+}

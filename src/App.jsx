@@ -1,4 +1,4 @@
-import React, { useState, lazy, Suspense } from 'react';
+import React, { useEffect, useRef, useState, lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Routes, Route, useLocation } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
@@ -37,11 +37,11 @@ import DoctorOnboardingModal from './components/DoctorOnboardingModal';
 import FloatingAiChatButton from './components/FloatingAiChatButton';
 import MobileTabBar from './components/MobileTabBar';
 import { usePageSeo } from './lib/seo';
+import WebsiteSessionGuard from './components/WebsiteSessionGuard';
+import { logoutSession } from './lib/doctorRegistry';
+import { api } from './portal/lib/api';
 
 const PortalApp = lazy(() => import('./portal/PortalApp'));
-
-// Resolved once per load so the demo appointment keeps a stable date.
-const TODAY_ISO_DATE = new Date().toLocaleDateString('en-CA');
 
 function WebsiteApp() {
   const location = useLocation();
@@ -51,15 +51,25 @@ function WebsiteApp() {
   const showMobileTabBar = !isDashboard && !isAuthPage;
   const [selectedCity, setSelectedCity] = useState('Chennai');
   const [selectedSpecialty, setSelectedSpecialty] = useState('All');
-  const [user, setUser] = useState(() => {
-    try {
-      const saved = localStorage.getItem('nayacura_user');
-      if (saved) return JSON.parse(saved);
-    } catch {}
-    return null;
-  });
+  const [user, setUser] = useState(null);
+  const sessionRevision = useRef(0);
+  useEffect(() => {
+    let active = true;
+    const revision = sessionRevision.current;
+    api('/auth/me', { cache: 'no-store' }).then(({ user: account }) => {
+      if (!active || sessionRevision.current !== revision) return;
+      const verifiedUser = account ? { ...account, role: String(account.role).toLowerCase() } : null;
+      setUser(verifiedUser);
+      try {
+        if (verifiedUser) localStorage.setItem('nayacura_user', JSON.stringify(verifiedUser));
+        else localStorage.removeItem('nayacura_user');
+      } catch {}
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   const handleLoginSuccess = (userData) => {
+    sessionRevision.current += 1;
     setUser(userData);
     try {
       localStorage.setItem('nayacura_user', JSON.stringify(userData));
@@ -69,6 +79,8 @@ function WebsiteApp() {
   };
 
   const handleLogout = () => {
+    sessionRevision.current += 1;
+    void logoutSession();
     setUser(null);
     try {
       localStorage.removeItem('nayacura_user');
@@ -323,97 +335,113 @@ function WebsiteApp() {
           <Route 
             path="/patient-dashboard" 
             element={
-              <PatientDashboardPage 
-                user={user}
-                onLogout={handleLogout}
-                appointments={appointments}
-                storeOrders={storeOrders}
-                onOpenTracking={handleOpenTracking}
-                onStartVideoConsult={handleStartVideoConsult}
-                onOpenBookingSchedule={() => setIsScheduleModalOpen(true)}
-              />
+              <WebsiteSessionGuard role="patient">
+                <PatientDashboardPage
+                  user={user}
+                  onLogout={handleLogout}
+                  appointments={appointments}
+                  storeOrders={storeOrders}
+                  onOpenTracking={handleOpenTracking}
+                  onStartVideoConsult={handleStartVideoConsult}
+                  onOpenBookingSchedule={() => setIsScheduleModalOpen(true)}
+                />
+              </WebsiteSessionGuard>
             } 
           />
           <Route 
             path="/patient-dashboard/:section" 
             element={
-              <PatientDashboardPage 
-                user={user}
-                onLogout={handleLogout}
-                appointments={appointments}
-                storeOrders={storeOrders}
-                onOpenTracking={handleOpenTracking}
-                onStartVideoConsult={handleStartVideoConsult}
-                onOpenBookingSchedule={() => setIsScheduleModalOpen(true)}
-              />
+              <WebsiteSessionGuard role="patient">
+                <PatientDashboardPage
+                  user={user}
+                  onLogout={handleLogout}
+                  appointments={appointments}
+                  storeOrders={storeOrders}
+                  onOpenTracking={handleOpenTracking}
+                  onStartVideoConsult={handleStartVideoConsult}
+                  onOpenBookingSchedule={() => setIsScheduleModalOpen(true)}
+                />
+              </WebsiteSessionGuard>
             } 
           />
           <Route 
             path="/doctor-dashboard" 
             element={
-              <DoctorDashboardPage 
-                user={user}
-                onLogout={handleLogout}
-                onUpdateUser={handleLoginSuccess}
-                onStartVideoConsult={handleStartVideoConsult}
-              />
+              <WebsiteSessionGuard role="doctor">
+                <DoctorDashboardPage
+                  user={user}
+                  onLogout={handleLogout}
+                  onUpdateUser={handleLoginSuccess}
+                  onStartVideoConsult={handleStartVideoConsult}
+                />
+              </WebsiteSessionGuard>
             } 
           />
           <Route 
             path="/doctor-dashboard/:section" 
             element={
-              <DoctorDashboardPage 
-                user={user}
-                onLogout={handleLogout}
-                onUpdateUser={handleLoginSuccess}
-                onStartVideoConsult={handleStartVideoConsult}
-              />
+              <WebsiteSessionGuard role="doctor">
+                <DoctorDashboardPage
+                  user={user}
+                  onLogout={handleLogout}
+                  onUpdateUser={handleLoginSuccess}
+                  onStartVideoConsult={handleStartVideoConsult}
+                />
+              </WebsiteSessionGuard>
             } 
           />
           <Route 
             path="/admin-dashboard" 
             element={
-              <AdminDashboardPage 
-                user={user}
-                onLogout={handleLogout}
-              />
+              <WebsiteSessionGuard role="admin">
+                <AdminDashboardPage
+                  user={user}
+                  onLogout={handleLogout}
+                />
+              </WebsiteSessionGuard>
             } 
           />
           <Route 
             path="/admin-dashboard/:section" 
             element={
-              <AdminDashboardPage 
-                user={user}
-                onLogout={handleLogout}
-              />
+              <WebsiteSessionGuard role="admin">
+                <AdminDashboardPage
+                  user={user}
+                  onLogout={handleLogout}
+                />
+              </WebsiteSessionGuard>
             } 
           />
           <Route 
             path="/dashboard" 
             element={
-              <PatientDashboardPage 
-                user={user}
-                onLogout={handleLogout}
-                appointments={appointments}
-                storeOrders={storeOrders}
-                onOpenTracking={handleOpenTracking}
-                onStartVideoConsult={handleStartVideoConsult}
-                onOpenBookingSchedule={() => setIsScheduleModalOpen(true)}
-              />
+              <WebsiteSessionGuard role="patient">
+                <PatientDashboardPage
+                  user={user}
+                  onLogout={handleLogout}
+                  appointments={appointments}
+                  storeOrders={storeOrders}
+                  onOpenTracking={handleOpenTracking}
+                  onStartVideoConsult={handleStartVideoConsult}
+                  onOpenBookingSchedule={() => setIsScheduleModalOpen(true)}
+                />
+              </WebsiteSessionGuard>
             } 
           />
           <Route 
             path="/dashboard/:section" 
             element={
-              <PatientDashboardPage 
-                user={user}
-                onLogout={handleLogout}
-                appointments={appointments}
-                storeOrders={storeOrders}
-                onOpenTracking={handleOpenTracking}
-                onStartVideoConsult={handleStartVideoConsult}
-                onOpenBookingSchedule={() => setIsScheduleModalOpen(true)}
-              />
+              <WebsiteSessionGuard role="patient">
+                <PatientDashboardPage
+                  user={user}
+                  onLogout={handleLogout}
+                  appointments={appointments}
+                  storeOrders={storeOrders}
+                  onOpenTracking={handleOpenTracking}
+                  onStartVideoConsult={handleStartVideoConsult}
+                  onOpenBookingSchedule={() => setIsScheduleModalOpen(true)}
+                />
+              </WebsiteSessionGuard>
             } 
           />
           <Route path="*" element={<NotFoundPage />} />

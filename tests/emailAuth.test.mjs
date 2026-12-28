@@ -16,6 +16,7 @@ import {
   saveDoctorProfileLocal,
   submitApplication,
 } from '../src/lib/doctorRegistry.js';
+const originalFetch = globalThis.fetch;
 
 function createMemoryStorage() {
   const map = new Map();
@@ -28,6 +29,8 @@ function createMemoryStorage() {
 }
 
 function installMockWindow() {
+  delete globalThis.document;
+  globalThis.fetch = originalFetch;
   const listeners = new Map();
   const storage = createMemoryStorage();
   globalThis.window = {
@@ -49,6 +52,17 @@ function installMockWindow() {
     constructor(type) {
       this.type = type;
     }
+  };
+}
+
+function mockSessionLogin(accounts) {
+  globalThis.document = { cookie: 'nayacura_csrf=test-token' };
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    const account = accounts.find(item => item.email === (body.email || body.identifier) && item.password === body.password);
+    if (!account) return new Response(JSON.stringify({ message: GENERIC_LOGIN_ERROR }), { status: 401 });
+    const { password: _password, ...user } = account;
+    return new Response(JSON.stringify({ user: { ...user, role: user.role.toUpperCase() }, account: user }), { status: 200 });
   };
 }
 
@@ -243,6 +257,7 @@ test('clinician profile/photo edits persist and password changes update login ve
   assert.equal(pendingLogin.status, 'invalid_credentials');
   assert.equal(pendingLogin.message, GENERIC_LOGIN_ERROR);
 
+  mockSessionLogin([{ ...account, password: 'Updated@999', role: 'doctor' }]);
   const newLogin = await loginDoctorAccount(account.email, 'Updated@999');
   assert.equal(newLogin.status, 'ok');
   assert.equal(newLogin.account.name, 'Dr. Meera Updated');
@@ -257,6 +272,7 @@ test('patient login returns identical generic error for wrong password and unkno
     email: 'ananya@example.com',
     password: 'SecretPassword1',
   });
+  mockSessionLogin([{ id: 'server-patient', name: 'Ananya R.', email: 'ananya@example.com', password: 'SecretPassword1', role: 'patient' }]);
 
   const ok = await loginPatientAccount('ananya@example.com', 'SecretPassword1');
   assert.equal(ok.status, 'ok');
@@ -269,4 +285,11 @@ test('patient login returns identical generic error for wrong password and unkno
   const missingEmail = await loginPatientAccount('not.registered@example.com', 'WrongPassword9');
   assert.equal(missingEmail.status, 'invalid_credentials');
   assert.equal(missingEmail.message, GENERIC_LOGIN_ERROR);
+});
+
+test('matching browser-only credentials cannot authenticate without the server', async () => {
+  installMockWindow();
+  const { patient } = registerPatient({ name: 'Local Only', email: 'local-only@example.com', password: 'Password123' });
+  const result = await loginPatientAccount(patient.email, patient.password);
+  assert.equal(result.status, 'invalid_credentials');
 });

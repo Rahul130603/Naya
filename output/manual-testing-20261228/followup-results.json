@@ -1,0 +1,104 @@
+[
+  {
+    "environment": "local",
+    "name": "Password visibility toggle",
+    "status": "PASS",
+    "actual": "Show password=true; hide password=true."
+  },
+  {
+    "environment": "local",
+    "name": "Guest doctor portal and booking requests lookup",
+    "status": "FAIL",
+    "actual": "Guest can open the clinician dashboard shell. Authentication of backend patient data was not established.",
+    "networkErrors": [],
+    "evidence": "screenshots/local-guest-doctor-dashboard.png"
+  },
+  {
+    "environment": "live",
+    "name": "Password visibility toggle",
+    "status": "PASS",
+    "actual": "Show password=true; hide password=true."
+  },
+  {
+    "environment": "live",
+    "name": "Guest doctor portal and booking requests lookup",
+    "status": "FAIL",
+    "actual": "Guest can open the clinician dashboard shell. Authentication of backend patient data was not established.",
+    "networkErrors": [
+      "500 https://nayacura.com/api/booking-requests"
+    ],
+    "evidence": "screenshots/live-guest-doctor-dashboard.png"
+  },
+  {
+    "environment": "local",
+    "name": "Store order failure handling under simulated API outage",
+    "status": "FAIL",
+    "actual": "With /api/store-orders blocked, UI still shows Order Confirmed, In Transit and a generated courier number, while its subtitle says no payment or dispatch. No order request reached the backend.",
+    "response": "Your order is ready\n\nNo payment was collected and no order will be dispatched.\n\nOrder Confirmed, Manual QA Test!\n\nOrder ID: NC-STORE-YQ7U45 • 100% Plain Box Delivery\n\nLive Delivery Status:\nIn Transit\nAWB: BLUEDART-NY-272603\n\nYour package is sealed with tamper-proof security tape in an unbranded brown corrugated box. Courier tracking is active.\n\nSubtotal (3 items)\n₹997\nDelivery\nFREE\nTotal\n₹997\n\nYou save ₹651 on listed product prices with 100% plain box delivery.\n\nTrack Live Package\nContinue Shopping",
+    "evidence": "screenshots/local-checkout-simulated-api-outage.png"
+  },
+  {
+    "environment": "local",
+    "name": "Invalid account login is rejected",
+    "status": "PASS",
+    "actual": "Email or password is incorrect.",
+    "evidence": "screenshots/local-invalid-login.png"
+  },
+  {
+    "environment": "local",
+    "name": "Guest API authorization /api/admin/activity",
+    "status": "PASS",
+    "actual": "HTTP 401 for unauthenticated request."
+  },
+  {
+    "environment": "local",
+    "name": "Guest API authorization /api/doctor/overview",
+    "status": "PASS",
+    "actual": "HTTP 401 for unauthenticated request."
+  },
+  {
+    "environment": "local",
+    "name": "Guest API authorization /api/patient/overview",
+    "status": "PASS",
+    "actual": "HTTP 401 for unauthenticated request."
+  },
+  {
+    "environment": "live",
+    "name": "Invalid account login is rejected",
+    "status": "PASS",
+    "actual": "Email or password is incorrect.",
+    "evidence": "screenshots/live-invalid-login.png"
+  },
+  {
+    "environment": "live",
+    "name": "Guest API authorization /api/admin/activity",
+    "status": "PASS",
+    "actual": "HTTP 401 for unauthenticated request."
+  },
+  {
+    "environment": "live",
+    "name": "Guest API authorization /api/doctor/overview",
+    "status": "PASS",
+    "actual": "HTTP 401 for unauthenticated request."
+  },
+  {
+    "environment": "live",
+    "name": "Guest API authorization /api/patient/overview",
+    "status": "PASS",
+    "actual": "HTTP 401 for unauthenticated request."
+  },
+  {
+    "environment": "local",
+    "name": "AI directly answers supported-language question",
+    "status": "FAIL",
+    "actual": "The question “What languages do you support?” receives a generic wellness-topic introduction, without answering the supported languages. Reply rendering works.",
+    "evidence": "screenshots/local-ai-reply.png"
+  },
+  {
+    "environment": "live",
+    "name": "AI directly answers supported-language question",
+    "status": "FAIL",
+    "actual": "The question “What languages do you support?” receives a generic wellness-topic introduction, without answering the supported languages. Reply rendering works.",
+    "evidence": "screenshots/live-ai-reply.png"
+  }
+]

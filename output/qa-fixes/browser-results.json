@@ -1,0 +1,46 @@
+[
+  {
+    "name": "All login pages have no demo access or preview controls",
+    "status": "PASS"
+  },
+  {
+    "name": "Guest and forged localStorage cannot open any dashboard",
+    "status": "PASS"
+  },
+  {
+    "name": "Contact rejects invalid contact and preserves input on network failure",
+    "status": "PASS"
+  },
+  {
+    "name": "Contact success follows a persisted ticket receipt",
+    "status": "PASS"
+  },
+  {
+    "name": "Store failure keeps cart and retry saves a real pending order",
+    "status": "PASS"
+  },
+  {
+    "name": "Order retry returns the same receipt, and tracking contains no invented shipment",
+    "status": "PASS"
+  },
+  {
+    "name": "Real patient login, refresh and role isolation work",
+    "status": "PASS"
+  },
+  {
+    "name": "Approved clinician ID login creates a server session and booking lookup succeeds",
+    "status": "PASS"
+  },
+  {
+    "name": "Administrator login requires and completes authenticator MFA",
+    "status": "PASS"
+  },
+  {
+    "name": "Patient signup creates a backend account and signed-in dashboard",
+    "status": "PASS"
+  },
+  {
+    "name": "Language FAQ is relevant in English, Tamil, Tanglish and offline fallback",
+    "status": "PASS"
+  }
+]

@@ -11,6 +11,7 @@ import { audit } from '../utils/audit';
 import { logger } from '../utils/logger';
 import { NotFoundError } from '../utils/errors';
 import { retrieveKnowledge, type KnowledgeSource } from '../services/aiKnowledge';
+import { languageSupportReply } from '../services/aiPlatformFaq';
 
 import { getPiperVoice, synthesizePiper } from '../services/piperSpeech';
 
@@ -181,6 +182,8 @@ function fallbackReply(
 ) {
   const lower = message.toLowerCase().trim();
   const ta = language === 'ta';
+  const languageReply = languageSupportReply(message, language);
+  if (languageReply) return languageReply;
 
   if (focus === 'specialist' && !/^(?:hi|hello|hey|hai|vanakkam|வணக்கம்|namaste)\b/i.test(lower)) {
     if (
@@ -327,7 +330,7 @@ async function streamFallback(
   res: import('express').Response,
   text: string,
   language: ChatLanguage,
-  mode: 'demo-fallback' | 'safety' | 'medication-referral' = 'demo-fallback',
+  mode: 'demo-fallback' | 'safety' | 'medication-referral' | 'platform-info' = 'demo-fallback',
 ) {
   const words = text.split(/(\s+)/);
   for (const word of words) {
@@ -510,7 +513,8 @@ aiRouter.post(
     }
 
     const medication = medicationReply(body.message, body.language);
-    const mode = medication ? 'medication-referral' : env.llmConfigured ? 'llm' : 'demo-fallback';
+    const platformReply = languageSupportReply(body.message, body.language);
+    const mode = medication ? 'medication-referral' : platformReply ? 'platform-info' : env.llmConfigured ? 'llm' : 'demo-fallback';
 
     const shouldStore = Boolean(req.user && body.consent);
     let conversationId: string | null = null;
@@ -595,6 +599,9 @@ aiRouter.post(
       if (medication) {
         assistantText = medication;
         await streamFallback(res, assistantText, body.language, 'medication-referral');
+      } else if (platformReply) {
+        assistantText = platformReply;
+        await streamFallback(res, assistantText, body.language, 'platform-info');
       } else if (env.llmConfigured) {
         const sources = await retrieveKnowledge(env.NAYA_KNOWLEDGE_FILE, body.message);
         assistantText = await streamLlm(

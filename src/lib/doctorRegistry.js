@@ -423,7 +423,6 @@ export async function loginAdminConsole({ email, password }) {
     email: normalizeEmailValue(email),
     password,
     role: 'ADMIN',
-    skipMfa: true,
   });
   if (!response) {
     return { status: 'error', message: 'Unable to reach the admin authentication service.' };
@@ -580,13 +579,6 @@ export async function loginPortalAccount({ email, password, role, skipMfa = fals
 
 export async function loginPatientAccount(email, password) {
   const cleanEmail = normalizeEmailValue(email);
-  const localPatient = findPatientByEmail(cleanEmail);
-  if (localPatient) {
-    if (localPatient.password === password) {
-      return { status: 'ok', user: localPatient };
-    }
-    return { status: 'invalid_credentials', message: GENERIC_LOGIN_ERROR };
-  }
   const portalResult = await loginPortalAccount({ email: cleanEmail, password, role: 'PATIENT' });
   if (portalResult.status === 'ok' || portalResult.status === 'rate_limited' || portalResult.status === 'forbidden') {
     return portalResult;
@@ -596,24 +588,13 @@ export async function loginPatientAccount(email, password) {
 
 export async function loginDoctorAccount(identifier, password) {
   const normalized = String(identifier || '').trim().toLowerCase();
-  const localAccount = listAccounts().find((item) => (
-    item.email?.toLowerCase() === normalized
-    || item.id?.toLowerCase() === normalized
-    || item.regNo?.toLowerCase() === normalized
-  ));
-
-  if (localAccount) {
-    if (localAccount.password !== password) {
-      return {
-        status: 'invalid_credentials',
-        message: GENERIC_LOGIN_ERROR,
-      };
+  if (normalized.includes('@')) {
+    const result = await loginPortalAccount({ email: normalized, password, role: 'DOCTOR' });
+    if (result.status === 'ok') {
+      const profile = getDoctorProfileOverride(result.user.email, result.user.name);
+      return { status: 'ok', account: { ...result.user, ...profile, id: result.user.id, email: result.user.email, role: 'doctor' } };
     }
-    const override = getDoctorProfileOverride(localAccount.email, localAccount.name);
-    return {
-      status: 'ok',
-      account: override ? { ...localAccount, ...override, email: localAccount.email } : localAccount,
-    };
+    if (result.status === 'forbidden' || result.status === 'rate_limited') return result;
   }
 
   const response = await csrfPost('/api/doctor-registry/login', { identifier, password });

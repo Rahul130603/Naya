@@ -1,0 +1,212 @@
+[
+  {
+    "environment": "local",
+    "name": "Mobile menu opens and closes",
+    "status": "PASS",
+    "actual": "Menu opened and closed at 390px."
+  },
+  {
+    "environment": "local",
+    "name": "Booking calendar opens and can progress to patient details",
+    "status": "PASS",
+    "actual": "Date/slot selected, details form opened, empty details rejected. Final booking not submitted.",
+    "evidence": "screenshots/local-booking-details.png"
+  },
+  {
+    "environment": "local",
+    "name": "Login required fields and password visibility",
+    "status": "PASS",
+    "actual": "Empty login rejected and password masked.",
+    "buttons": [
+      {
+        "text": "",
+        "aria": "Show password",
+        "type": "button"
+      },
+      {
+        "text": "Sign In to PATIENT Console",
+        "aria": null,
+        "type": "submit"
+      },
+      {
+        "text": "Launch demo →",
+        "aria": null,
+        "type": "button"
+      }
+    ]
+  },
+  {
+    "environment": "local",
+    "name": "Contact form rejects empty fields",
+    "status": "PASS",
+    "actual": "Required contact fields prevent empty submission."
+  },
+  {
+    "environment": "local",
+    "name": "Contact form validates reply address and persists a message",
+    "status": "FAIL",
+    "actual": "Invalid contact accepted=true; success receipt shown=true; outgoing POST requests=0. Outbound support URLs were blocked as a precaution.",
+    "evidence": "screenshots/local-contact-receipt.png"
+  },
+  {
+    "environment": "local",
+    "name": "Store search empty state and clear filters",
+    "status": "PASS",
+    "actual": "Unmatched search shows empty state; Clear filters restores all six products."
+  },
+  {
+    "environment": "local",
+    "name": "Store category and ascending price sort",
+    "status": "PASS",
+    "actual": "Category filters correctly; lowest-price product sorts first."
+  },
+  {
+    "environment": "local",
+    "name": "Every store product opens with direct checkout enabled",
+    "status": "PASS",
+    "actual": "All six product detail dialogs open, with enabled Buy Now in the fixed footer."
+  },
+  {
+    "environment": "local",
+    "name": "Mobile bag clears navigation and quantity persists",
+    "status": "PASS",
+    "actual": "Cart stays above the raised Book tab; quantity survives refresh.",
+    "geometry": {
+      "cartBottom": 760,
+      "navTop": 779
+    },
+    "evidence": "screenshots/local-cart-fixed.png"
+  },
+  {
+    "environment": "local",
+    "name": "Buy Now opens checkout and validates address fields",
+    "status": "PASS",
+    "actual": "Checkout opens; empty fields, short phone and invalid PIN are rejected.",
+    "evidence": "screenshots/local-checkout-validation.png"
+  },
+  {
+    "environment": "local",
+    "name": "AI chat language selection and reply",
+    "status": "PASS",
+    "actual": "Tanglish input placeholder updates, English restored, guest chat renders a completed reply. Provider mode was not verified.",
+    "tanglishPlaceholder": "Ask Naya something private...",
+    "response": "Back to Nayacura\nNaya Care\nEnglish\nதமிழ்\nTanglish\nBook a doctor\n↗\n\nWhat languages do you support?\n\nI'm here to support your intimate health and wellbeing with evidence-based guidance. You can ask me privately about:\n\nIntimacy & Relationship Guidance: Managing performance anxiety, low desire, and communication with your partner.\n\nClinical Sexual Health: Erection firmness, stamina & timing, discomfort, and pelvic wellness.\n\nSpecialist Consultations & Tests: Connecting with verified sexologists or ordering discreet at-home hormone & STI panels.\n\nFeel free to describe what's on your mind, or explore our 'Find Specialists' directory for direct clinician care.\n\nNaya is an AI companion — not a doctor. It cannot diagnose or prescribe.\nClear conversation",
+    "networkErrors": [],
+    "evidence": "screenshots/local-ai-reply.png"
+  },
+  {
+    "environment": "local",
+    "name": "Condition guide and article detail navigation",
+    "status": "PASS",
+    "actual": "Condition and article links open complete detail screens.",
+    "condition": "/condition/erectile-dysfunction",
+    "conditionHeading": "Erectile Dysfunction (ED) Clinical Care",
+    "article": "/health-feed/pcos-and-intimacy",
+    "articleHeading": "Understanding PCOS and Intimacy"
+  },
+  {
+    "environment": "live",
+    "name": "Mobile menu opens and closes",
+    "status": "PASS",
+    "actual": "Menu opened and closed at 390px."
+  },
+  {
+    "environment": "live",
+    "name": "Booking calendar opens and can progress to patient details",
+    "status": "PASS",
+    "actual": "Date/slot selected, details form opened, empty details rejected. Final booking not submitted.",
+    "evidence": "screenshots/live-booking-details.png"
+  },
+  {
+    "environment": "live",
+    "name": "Login required fields and password visibility",
+    "status": "PASS",
+    "actual": "Empty login rejected and password masked.",
+    "buttons": [
+      {
+        "text": "",
+        "aria": "Show password",
+        "type": "button"
+      },
+      {
+        "text": "Sign In to PATIENT Console",
+        "aria": null,
+        "type": "submit"
+      },
+      {
+        "text": "Launch demo →",
+        "aria": null,
+        "type": "button"
+      }
+    ]
+  },
+  {
+    "environment": "live",
+    "name": "Contact form rejects empty fields",
+    "status": "PASS",
+    "actual": "Required contact fields prevent empty submission."
+  },
+  {
+    "environment": "live",
+    "name": "Contact form validates reply address and persists a message",
+    "status": "FAIL",
+    "actual": "Invalid contact accepted=true; success receipt shown=true; outgoing POST requests=0. Outbound support URLs were blocked as a precaution.",
+    "evidence": "screenshots/live-contact-receipt.png"
+  },
+  {
+    "environment": "live",
+    "name": "Store search empty state and clear filters",
+    "status": "PASS",
+    "actual": "Unmatched search shows empty state; Clear filters restores all six products."
+  },
+  {
+    "environment": "live",
+    "name": "Store category and ascending price sort",
+    "status": "PASS",
+    "actual": "Category filters correctly; lowest-price product sorts first."
+  },
+  {
+    "environment": "live",
+    "name": "Every store product opens with direct checkout enabled",
+    "status": "PASS",
+    "actual": "All six product detail dialogs open, with enabled Buy Now in the fixed footer."
+  },
+  {
+    "environment": "live",
+    "name": "Mobile bag clears navigation and quantity persists",
+    "status": "PASS",
+    "actual": "Cart stays above the raised Book tab; quantity survives refresh.",
+    "geometry": {
+      "cartBottom": 760,
+      "navTop": 779
+    },
+    "evidence": "screenshots/live-cart-fixed.png"
+  },
+  {
+    "environment": "live",
+    "name": "Buy Now opens checkout and validates address fields",
+    "status": "PASS",
+    "actual": "Checkout opens; empty fields, short phone and invalid PIN are rejected.",
+    "evidence": "screenshots/live-checkout-validation.png"
+  },
+  {
+    "environment": "live",
+    "name": "AI chat language selection and reply",
+    "status": "PASS",
+    "actual": "Tanglish input placeholder updates, English restored, guest chat renders a completed reply. Provider mode was not verified.",
+    "tanglishPlaceholder": "Ask Naya something private...",
+    "response": "Back to Nayacura\nNaya Care\nEnglish\nதமிழ்\nTanglish\nBook a doctor\n↗\n\nWhat languages do you support?\n\nI'm here to support your intimate health and wellbeing with evidence-based guidance. You can ask me privately about:\n\nIntimacy & Relationship Guidance: Managing performance anxiety, low desire, and communication with your partner.\n\nClinical Sexual Health: Erection firmness, stamina & timing, discomfort, and pelvic wellness.\n\nSpecialist Consultations & Tests: Connecting with verified sexologists or ordering discreet at-home hormone & STI panels.\n\nFeel free to describe what's on your mind, or explore our 'Find Specialists' directory for direct clinician care.\n\nNaya is an AI companion — not a doctor. It cannot diagnose or prescribe.\nClear conversation",
+    "networkErrors": [],
+    "evidence": "screenshots/live-ai-reply.png"
+  },
+  {
+    "environment": "live",
+    "name": "Condition guide and article detail navigation",
+    "status": "PASS",
+    "actual": "Condition and article links open complete detail screens.",
+    "condition": "/condition/erectile-dysfunction",
+    "conditionHeading": "Erectile Dysfunction (ED) Clinical Care",
+    "article": "/health-feed/pcos-and-intimacy",
+    "articleHeading": "Understanding PCOS and Intimacy"
+  }
+]

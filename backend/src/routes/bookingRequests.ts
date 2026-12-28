@@ -16,6 +16,7 @@ import { recordActivity } from '../services/activity';
 import { sendBookingConfirmation } from '../services/mailer';
 import { notifyDoctorOfNewBooking } from '../services/callReminders';
 import { ValidationError } from '../utils/errors';
+import { requireAuth, requireRole } from '../middleware/auth';
 
 export const bookingRequestsRouter = Router();
 
@@ -32,8 +33,12 @@ function publicReference() {
 
 bookingRequestsRouter.get(
   '/booking-requests',
+  requireAuth,
+  requireRole('DOCTOR', 'ADMIN'),
   asyncHandler(async (req, res) => {
-    const doctorFilter = typeof req.query.doctorName === 'string' ? req.query.doctorName.trim() : '';
+    const doctorFilter = req.user!.role === 'DOCTOR'
+      ? req.user!.name
+      : typeof req.query.doctorName === 'string' ? req.query.doctorName.trim() : '';
     const normalizedFilter = doctorFilter ? normalizeDoctorName(doctorFilter) : '';
 
     const rows = await prisma.patientActivity.findMany({

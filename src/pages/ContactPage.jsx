@@ -1,19 +1,36 @@
 import React, { useState } from 'react';
 import { PhoneCall, Mail, MapPin, Lock, Send, CheckCircle2, ShieldCheck } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import { api } from '../portal/lib/api';
 
 export default function ContactPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
   const [isSent, setIsSent] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState('');
+  const [reference, setReference] = useState('');
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    setIsSent(true);
+    if (sending) return;
+    setError('');
+    setSending(true);
     try {
+      const data = await api('/support/tickets', { method: 'POST', body: {
+        name: name.trim(), email: email.trim(), message: message.trim(),
+        category: 'GENERAL', subject: 'Website contact inquiry', priority: 'NORMAL',
+      } });
+      if (!data?.ticket?.reference) throw new Error('Your request could not be confirmed. Please try again.');
+      setReference(data.ticket.reference);
+      setIsSent(true);
       confetti({ particleCount: 50, spread: 50, origin: { y: 0.6 } });
-    } catch (err) {}
+    } catch (err) {
+      setError(err.message || 'Could not send your message. Please try again.');
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -103,7 +120,7 @@ export default function ContactPage() {
                 </div>
                 <h3 className="text-xl font-bold text-brand-navy">Message Received Confidentially</h3>
                 <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                  Our private patient care coordinator will review your inquiry and reply discreetly within 2 hours. For urgent issues, email{' '}
+                  Your request has been saved with reference <strong>{reference}</strong>. Our care team will review it. You can also email{' '}
                   <a href="mailto:support@nayacura.com" className="font-bold text-brand-navy hover:underline">
                     support@nayacura.com
                   </a>.
@@ -114,47 +131,57 @@ export default function ContactPage() {
                 <h3 className="text-lg font-bold text-brand-navy mb-3">Send a Private Message</h3>
 
                 <div>
-                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">Your Name (Or Pseudonym)</label>
+                  <label htmlFor="contact-name" className="block text-xs font-bold uppercase text-slate-500 mb-1">Your Name (Or Pseudonym)</label>
                   <input
+                    id="contact-name"
                     type="text"
                     required
+                    minLength={2}
+                    maxLength={80}
                     placeholder="Enter name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="w-full text-xs px-3.5 py-2.5 rounded-xl border focus:outline-none focus:ring-2 focus:ring-brand-green"
+                    className="w-full text-xs px-3.5 py-2.5 rounded-xl border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-green focus:ring-2 focus:ring-brand-green"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">Email or Mobile Number</label>
+                  <label htmlFor="contact-email" className="block text-xs font-bold uppercase text-slate-500 mb-1">Email address</label>
                   <input
-                    type="text"
+                    id="contact-email"
+                    type="email"
                     required
+                    maxLength={160}
                     placeholder="For our confidential reply"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full text-xs px-3.5 py-2.5 rounded-xl border focus:outline-none focus:ring-2 focus:ring-brand-green"
+                    className="w-full text-xs px-3.5 py-2.5 rounded-xl border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-green focus:ring-2 focus:ring-brand-green"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">How can we help you?</label>
+                  <label htmlFor="contact-message" className="block text-xs font-bold uppercase text-slate-500 mb-1">How can we help you?</label>
                   <textarea
+                    id="contact-message"
                     required
+                    minLength={10}
+                    maxLength={3000}
                     rows="4"
                     placeholder="Write your question or request..."
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
-                    className="w-full text-xs px-3.5 py-2.5 rounded-xl border focus:outline-none focus:ring-2 focus:ring-brand-green"
+                    className="w-full text-xs px-3.5 py-2.5 rounded-xl border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-green focus:ring-2 focus:ring-brand-green"
                   />
                 </div>
 
+                {error && <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>}
                 <button
                   type="submit"
+                  disabled={sending}
                   className="w-full py-3 rounded-xl bg-brand-navy hover:bg-brand-navy-dark text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-1.5"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  <span>Send Confidential Inquiry</span>
+                  <span>{sending ? 'Sending…' : 'Send Confidential Inquiry'}</span>
                 </button>
               </form>
             )}

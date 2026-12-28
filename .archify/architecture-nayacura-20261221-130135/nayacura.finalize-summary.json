@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "D:\\NayacuraNew\\.archify\\architecture-nayacura-20261221-130135\\candidate.json",
+    "sha256": "56ec32b861d94171a70394b1eb5366bfddbdb22591c0e719193a13a5623de5ad",
+    "bytes": 7481
+  },
+  "artifact": {
+    "path": "D:\\NayacuraNew\\.archify\\architecture-nayacura-20261221-130135\\nayacura.html",
+    "sha256": "d4b5c7857f86aa298c9b441592aab315e313af59f9a14fa78fe46a9f92665591",
+    "bytes": 845219
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "D:\\NayacuraNew\\.archify\\architecture-nayacura-20261221-130135\\nayacura.finalize.json",
+    "summaryReceipt": "D:\\NayacuraNew\\.archify\\architecture-nayacura-20261221-130135\\nayacura.finalize-summary.json",
+    "browserCheckReceipt": "D:\\NayacuraNew\\.archify\\architecture-nayacura-20261221-130135\\nayacura.browser-check.json"
+  },
+  "update": {
+    "status": "update_available",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.4.0",
+    "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.4.0",
+    "severity": "normal",
+    "summary": "Ships offline Direct Edit, four hand-drawn presets, Direction 1 icons, .pptx/.excalidraw export, Big-3 layout upgrades, and Kotlin/TS fixes.",
+    "checkedAt": "2026-12-21T07:32:30.725Z",
+    "source": "network",
+    "noticeRequired": true,
+    "noticeText": "Archify update: 3.2.0 → 3.4.0. A newer release is available. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.4.0. Would you like me to update Archify?",
+    "eventKey": "archify@sha256:559015d0ad1e863ad381d6fe42c0b7362a966a5d3ac41b161681603213dfa799"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 5000,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

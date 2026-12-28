@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { 
   ArrowRight, 
@@ -26,6 +26,7 @@ import { CART_KEY, MAX_QUANTITY, cartTotals, normalizeCart } from '../lib/storeC
 import ProductArtwork from './store/ProductArtwork';
 import Modal from './ui/Modal';
 import OrderTrackingModal from './OrderTrackingModal';
+import { api } from '../portal/lib/api';
 
 const money = amount => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(amount);
 const primary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#0B3B82] to-[#072658] px-5 py-3 text-xs sm:text-sm font-bold text-white shadow-sm hover:shadow-md transition-all hover:scale-101 disabled:opacity-40 disabled:cursor-not-allowed';
@@ -93,6 +94,10 @@ export default function MedicinesSection({ onOrderMedicine, storeOrders = [], on
   const [cartOpen, setCartOpen] = useState(false);
   const [cartStep, setCartStep] = useState('cart');
   const [order, setOrder] = useState(null);
+  const [orderSubmitting, setOrderSubmitting] = useState(false);
+  const [checkoutError, setCheckoutError] = useState('');
+  const submittingRef = useRef(false);
+  const orderReference = useRef(null);
   const [notice, setNotice] = useState('');
   const [trackingModalOpen, setTrackingModalOpen] = useState(false);
   const [trackingOrderId, setTrackingOrderId] = useState(null);
@@ -117,7 +122,10 @@ export default function MedicinesSection({ onOrderMedicine, storeOrders = [], on
     } 
   }, [cart]);
 
-  const closeCart = useCallback(() => { 
+  const closeCart = useCallback(() => {
+    if (submittingRef.current) return;
+    setCheckoutError('');
+    orderReference.current = null;
     setCartOpen(false); 
     setCartStep('cart'); 
     setOrder(null); 
@@ -153,7 +161,9 @@ export default function MedicinesSection({ onOrderMedicine, storeOrders = [], on
     ));
   };
 
-  const openCart = () => { 
+  const openCart = () => {
+    setCheckoutError('');
+    orderReference.current = null;
     setSelectedProduct(null); 
     setCartStep('cart'); 
     setOrder(null); 
@@ -161,6 +171,8 @@ export default function MedicinesSection({ onOrderMedicine, storeOrders = [], on
   };
 
   const buyNow = product => {
+    setCheckoutError('');
+    orderReference.current = null;
     if (!cart.some(line => line.id === product.id)) addToCart(product);
     setSelectedProduct(null);
     setOrder(null);
@@ -168,74 +180,42 @@ export default function MedicinesSection({ onOrderMedicine, storeOrders = [], on
     setCartOpen(true);
   };
 
-  const placeOrder = event => {
+  const placeOrder = async event => {
     event.preventDefault();
-    if (!totals.count || order) return;
+    if (!totals.count || order || submittingRef.current) return;
     const form = new FormData(event.currentTarget);
-    const orderId = `NC-STORE-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
-    const snapshot = { 
-      ...totals, 
-      id: orderId, 
-      name: String(form.get('name')).trim(), 
-      phone: String(form.get('phone')).trim(),
-      address: String(form.get('address')).trim(),
-      city: String(form.get('city')).trim(),
-      postcode: String(form.get('postcode')).trim(),
-      status: 'In Transit', 
-      trackingNumber: `BLUEDART-NY-${Math.floor(100000 + Math.random() * 900000)}`,
-      carrier: 'Blue Dart Express (Plain Box)',
-      estimatedDelivery: 'Tomorrow by 2:00 PM',
-      createdAt: new Date().toISOString(),
-      lines: totals.lines
+    submittingRef.current = true;
+    setOrderSubmitting(true);
+    setCheckoutError('');
+    orderReference.current ||= `NC-STORE-${crypto.randomUUID().slice(0, 20)}`;
+    const snapshot = {
+      ...totals, id: orderReference.current,
+      name: String(form.get('name')).trim(), phone: String(form.get('phone')).trim(),
+      address: String(form.get('address')).trim(), city: String(form.get('city')).trim(),
+      postcode: String(form.get('postcode')).trim(), lines: totals.lines,
     };
-    setOrder(snapshot);
-    setCart([]);
-    setCartStep('success');
-    onOrderMedicine?.(snapshot);
-
-    // Record the order for the admin operations console (fire and forget).
-    void (async () => {
-      try {
-        const cookie = document.cookie
-          .split('; ')
-          .find((row) => row.startsWith('nayacura_csrf='))
-          ?.split('=')[1];
-        let token = cookie;
-        if (!token) {
-          await fetch('/api/auth/csrf', { credentials: 'include' }).catch(() => null);
-          token = document.cookie
-            .split('; ')
-            .find((row) => row.startsWith('nayacura_csrf='))
-            ?.split('=')[1];
-        }
-        await fetch('/api/store-orders', {
-          method: 'POST',
-          credentials: 'include',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(token ? { 'X-CSRF-Token': decodeURIComponent(token) } : {}),
-          },
-          body: JSON.stringify({
-            reference: orderId,
-            fullName: snapshot.name,
-            phone: snapshot.phone,
-            items: snapshot.lines.map((line) => ({
-              title: line.product?.title || 'Item',
-              quantity: line.quantity,
-            })),
-            totalRupees: snapshot.total,
-            address: snapshot.address,
-            city: snapshot.city,
-            postcode: snapshot.postcode,
-            paymentMode: 'COD',
-          }),
-        });
-      } catch {
-        /* admin visibility is best-effort; the order already exists locally */
-      }
-    })();
+    try {
+      const receipt = await api('/store-orders', { method: 'POST', body: {
+        reference: snapshot.id, fullName: snapshot.name, phone: snapshot.phone,
+        items: snapshot.lines.map(line => ({ title: line.product.title, quantity: line.quantity })),
+        totalRupees: snapshot.total, address: snapshot.address, city: snapshot.city,
+        postcode: snapshot.postcode, paymentMode: 'COD',
+      } });
+      if (!receipt?.reference) throw new Error('Your order could not be confirmed. Please try again.');
+      const savedOrder = { ...snapshot, id: receipt.reference, status: receipt.status || 'Received',
+        createdAt: receipt.createdAt, trackingNumber: null, carrier: null, estimatedDelivery: null };
+      setOrder(savedOrder);
+      setCart([]);
+      setCartStep('success');
+      orderReference.current = null;
+      onOrderMedicine?.(savedOrder);
+    } catch (error) {
+      setCheckoutError(error.message || 'Could not save your order. Your bag has been kept. Please try again.');
+    } finally {
+      submittingRef.current = false;
+      setOrderSubmitting(false);
+    }
   };
-
   return (
     <section id="medicines" className="storefront bg-slate-50 pb-16 pt-4 sm:pt-6">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -821,14 +801,14 @@ export default function MedicinesSection({ onOrderMedicine, storeOrders = [], on
         onClose={closeCart} 
         title={
           cartStep === 'success' 
-            ? 'Your order is ready'
+            ? 'Your order has been received'
             : cartStep === 'checkout' 
               ? 'Delivery details' 
               : `Your shopping bag (${totals.count})`
         } 
         subtitle={
           cartStep === 'success' 
-            ? 'No payment was collected and no order will be dispatched.' 
+            ? 'Your order request is saved. Payment is due on delivery.'
             : '100% confidential sexual wellness essentials, delivered with discretion.'
         } 
         maxWidth="max-w-3xl"
@@ -840,7 +820,7 @@ export default function MedicinesSection({ onOrderMedicine, storeOrders = [], on
                 <CheckCircle2 className="h-7 w-7" />
               </div>
               <div>
-                <h3 className="text-xl font-bold text-[#0B3B82]">Order Confirmed, {order.name}!</h3>
+                <h3 className="text-xl font-bold text-[#0B3B82]">Order received, {order.name}!</h3>
                 <p className="text-xs text-slate-500">
                   Order ID: <strong className="text-slate-800">{order.id}</strong> • 100% Plain Box Delivery
                 </p>
@@ -852,14 +832,14 @@ export default function MedicinesSection({ onOrderMedicine, storeOrders = [], on
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-bold text-[#0B3B82] flex items-center gap-1.5">
                   <Truck className="h-4 w-4 text-[#16A34A]" />
-                  Live Delivery Status: <span className="text-[#16A34A]">{order.status || 'In Transit'}</span>
+                  Order status: <span className="text-[#16A34A]">{order.status}</span>
                 </span>
                 <span className="text-[11px] font-semibold text-slate-500">
-                  AWB: {order.trackingNumber || 'BLUEDART-NY-98214X'}
+                  Tracking pending
                 </span>
               </div>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Your package is sealed with tamper-proof security tape in an unbranded brown corrugated box. Courier tracking is active.
+                Fulfilment is pending. Delivery partner, tracking and delivery estimates will be available when confirmed.
               </p>
             </div>
 
@@ -881,7 +861,7 @@ export default function MedicinesSection({ onOrderMedicine, storeOrders = [], on
                 className={`${primaryGreen} w-full`}
               >
                 <Truck className="h-4 w-4" />
-                <span>Track Live Package</span>
+                <span>View order details</span>
               </button>
               
               <button 
@@ -947,8 +927,9 @@ export default function MedicinesSection({ onOrderMedicine, storeOrders = [], on
                 <LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-[#16A34A]" />
                 Secure checkout. Pay on delivery or online; dispensed in plain, unbranded packaging.
               </p>
-              <button type="submit" className={`${primaryGreen} w-full`}>
-                Place order <ArrowRight className="h-4 w-4" />
+              {checkoutError && <p role="alert" className="mb-3 text-sm font-semibold text-red-700">{checkoutError}</p>}
+              <button type="submit" disabled={orderSubmitting} className={`${primaryGreen} w-full`}>
+                {orderSubmitting ? 'Saving order…' : 'Place order'} <ArrowRight className="h-4 w-4" />
               </button>
             </div>
           </form>

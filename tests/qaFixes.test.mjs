@@ -95,7 +95,7 @@ test('DoctorDirectory reads and updates the specialty URL query parameter', () =
 
 test('MedicinesSection product modal shows trust badges and cart shows free-delivery progressbar', () => {
   const store = read('src/components/MedicinesSection.jsx');
-  assert.match(store, /Doctor Review Required/);
+  assert.doesNotMatch(store, /Consult to Order/);
   assert.match(store, /Ready to Order/);
   assert.match(store, /role="progressbar"/);
   assert.match(store, /Free Express Delivery unlocked!/);

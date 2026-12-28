@@ -57,6 +57,15 @@ function extractSseText(raw: string): string {
 }
 
 describe('Naya AI routes', () => {
+  it.each(['en', 'ta', 'tanglish'])('answers supported-language questions directly in %s', async language => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const response = await request(buildAiApp()).post('/api/ai/chat')
+      .send({ message: 'What languages do you support?', language, consent: false }).expect(200);
+    expect(response.text).toContain('"mode":"platform-info"');
+    expect(extractSseText(response.text)).toContain('Tanglish');
+    expect(extractSseText(response.text)).toMatch(/English|ஆங்கிலம்/);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
   const originalFetch = globalThis.fetch;
   const originalKey = env.LLM_API_KEY;
   const originalConfigured = env.llmConfigured;

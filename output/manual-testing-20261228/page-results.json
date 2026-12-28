@@ -1,0 +1,1166 @@
+[
+  {
+    "environment": "local",
+    "route": "/",
+    "mobile": {
+      "url": "http://127.0.0.1:5173/",
+      "title": "Confidential Sexual Wellness, Verified Sexologists & Intimate Care | Nayacura",
+      "h1": [
+        "Science-Backed Sexual Wellness Reimagined with NayacuraScience-Backed Sexual Wellness Reimagined with nayacuraConfidential Sexual Wellness Guided by Verified SpecialistsJudgment-Free Intimate Care For Your Body and Your Pace"
+      ],
+      "text": "Skip to main content\nBook\nScience-Backed Sexual Wellness Reimagined with Nayacura\nScience-Backed Sexual Wellness Reimagined with nayacura\nConfidential Sexual Wellness Guided by Verified Specialists\nJudgment-Free Intimate Care For Your Body and Your Pace\n\nOvercome erectile dysfunction, premature ejaculation, low libido, vaginismus and intimate anxiety with verified sexologists, discreet at-home testing, and judgment-free medical care.\n\nBook Appoin",
+      "bodyLength": 13445,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 13888,
+      "h1": [
+        "Science-Backed Sexual Wellness Reimagined with NayacuraScience-Backed Sexual Wellness Reimagined with nayacuraConfidential Sexual Wellness Guided by Verified SpecialistsJudgment-Free Intimate Care For Your Body and Your Pace"
+      ]
+    },
+    "evidence": "screenshots/local-mobile--.png",
+    "networkErrors": []
+  },
+  {
+    "environment": "local",
+    "route": "/consult-sexologist",
+    "mobile": {
+      "url": "http://127.0.0.1:5173/consult-sexologist",
+      "title": "Consult Verified Sexologists Online (Video & Audio) | Nayacura",
+      "h1": [
+        "Top Sexologists & Sexual Wellness Doctors in Chennai"
+      ],
+      "text": "Skip to main content\nBook\n100% CONFIDENTIAL & JUDGMENT-FREE SPECIALISTS\nTop Sexologists & Sexual Wellness Doctors in Chennai\n\nConsult verified European Board & MCI certified sexologists online via confidential video or audio call with zero waiting time.\n\nInstant Video / Audio Consult in 60s\nMCI & European Board Certified\n100% Online • Video & Audio\nAll Specialists\nClinical Sexologist\n180\nAndrologist & Urologist\n140\nWomen’s Sexual Health\n125\nPsych",
+      "bodyLength": 5560,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 6218,
+      "h1": [
+        "Top Sexologists & Sexual Wellness Doctors in Chennai"
+      ]
+    },
+    "evidence": "screenshots/local-mobile--consult-sexologist.png",
+    "networkErrors": []
+  },
+  {
+    "environment": "local",
+    "route": "/video-consult",
+    "mobile": {
+      "url": "http://127.0.0.1:5173/video-consult",
+      "title": "Private Video Consultation with Sexologists | Nayacura",
+      "h1": [
+        "Consult Top Sexologists Online in 60 Seconds"
+      ],
+      "text": "Skip to main content\nBook\n100% CONFIDENTIAL ONLINE CONSULTATION\nConsult Top Sexologists Online in 60 Seconds\n\nSkip travel and waiting rooms. Talk privately about ED, premature ejaculation, low libido, vaginismus or STI doubts with verified European Board & MCI certified sexologists.\n\nConnect to Doctor Now (Audio/Video)\nAudio-Only Option (Camera Off)\n256-Bit Encrypted Session\n100% CONFIDENTIAL & JUDGMENT-FREE SPECIALISTS\nTop Sexologists & Sexual W",
+      "bodyLength": 6498,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 6615,
+      "h1": [
+        "Consult Top Sexologists Online in 60 Seconds"
+      ]
+    },
+    "networkErrors": []
+  },
+  {
+    "environment": "local",
+    "route": "/lab-tests",
+    "mobile": {
+      "url": "http://127.0.0.1:5173/lab-tests",
+      "title": "Confidential At-Home Hormone & STI Tests | Nayacura",
+      "h1": [
+        "Discreet At-Home Hormone & STI Testing"
+      ],
+      "text": "Skip to main content\nBook\n100% CONFIDENTIAL & ANONYMOUS DIAGNOSTIC TESTING\nDiscreet At-Home Hormone & STI Testing\n\nTestosterone, hormone panels, and complete STI screening in Chennai. Samples collected in plain unbranded packaging with anonymous barcode tracking and 24-hour digital delivery.\n\nBook Diagnostic Test Package\n100% Plain Unbranded Outer Box\nNABL & ICMR Certified Lab Network\n100% Plain Packaging\nNo medical labels on kit\nAnonymous Barcod",
+      "bodyLength": 3357,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 3474,
+      "h1": [
+        "Discreet At-Home Hormone & STI Testing"
+      ]
+    },
+    "networkErrors": []
+  },
+  {
+    "environment": "local",
+    "route": "/intimate-procedures",
+    "mobile": {
+      "url": "http://127.0.0.1:5173/intimate-procedures",
+      "title": "Intimate Wellness Procedures & Treatments | Nayacura",
+      "h1": [
+        "Painless, Minimally Invasive & Discreet Procedures"
+      ],
+      "text": "Skip to main content\nBook\nNAYACURA CARE • CLINICAL INTIMATE PROCEDURES\nPainless, Minimally Invasive & Discreet Procedures\n\nFrom modern ZSR laser circumcision to non-invasive acoustic shockwave therapy for ED and vaginismus interventions, experience world-class intimate surgery with total confidentiality.\n\nBook Free Confidential Procedure Consult\n0% Interest EMI Available\nDedicated Care Coordinator\n100% Privacy & Discretion\n\nPrivate room consultat",
+      "bodyLength": 3254,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 3371,
+      "h1": [
+        "Painless, Minimally Invasive & Discreet Procedures"
+      ]
+    },
+    "networkErrors": []
+  },
+  {
+    "environment": "local",
+    "route": "/wellness-store",
+    "mobile": {
+      "url": "http://127.0.0.1:5173/wellness-store",
+      "title": "Discreet Sexual Wellness Store — Plain Packaging | Nayacura",
+      "h1": [
+        "A Little Care. A Lot More Confidence."
+      ],
+      "text": "Skip to main content\nBook\nHome\nWellness Store\nTrack Orders\nMy bag\n0\nTHE NAYACURA WELLNESS STORE\nA Little Care. A Lot More Confidence.\n\nDoctor-formulated intimate essentials, natural vitality boosters, and clinically tested treatments. Delivered with complete discretion and zero judgment.\n\n100% Plain Box Delivery\nFree Shipping Above ₹799\nDiscreet Anonymous Packaging\nExplore Products\nConsult a Doctor\n\n100% Plain Discreet Packaging\n\nPlain brown card",
+      "bodyLength": 4202,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 4468,
+      "h1": [
+        "A Little Care. A Lot More Confidence."
+      ]
+    },
+    "evidence": "screenshots/local-mobile--wellness-store.png",
+    "networkErrors": []
+  },
+  {
+    "environment": "local",
+    "route": "/health-feed",
+    "mobile": {
+      "url": "http://127.0.0.1:5173/health-feed",
+      "title": "Sexual Health Guides & Expert Articles | Nayacura",
+      "h1": [
+        "Read Top Articles from Sexual Health Experts"
+      ],
+      "text": "Skip to main content\nBook\nNAYACURA HEALTH FEED\nRead Top Articles from Sexual Health Experts\n\nEvidence-based intimate health knowledge verified by senior sexologists, urologists, and gynecologists.\n\nMedically Reviewed by Certified Sexologists\nFresh selection daily\nWomen's Sexual Wellness\n4 min read\nUnderstanding PCOS and Intimacy\n\nPCOS can affect desire, comfort and body image. How hormonal management and psychological support fit together.\n\nD\nDr.",
+      "bodyLength": 4023,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 4140,
+      "h1": [
+        "Read Top Articles from Sexual Health Experts"
+      ]
+    },
+    "networkErrors": []
+  },
+  {
+    "environment": "local",
+    "route": "/ask-doctor",
+    "mobile": {
+      "url": "http://127.0.0.1:5173/ask-doctor",
+      "title": "Ask a Doctor — Anonymous Sexual Health Q&A | Nayacura",
+      "h1": [
+        "Ask Your Intimate Health Doubt. Get Verified Doctor Answers."
+      ],
+      "text": "Skip to main content\nBook\n100% ANONYMOUS SEXUAL HEALTH Q&A\nAsk Your Intimate Health Doubt. Get Verified Doctor Answers.\n\nHave a question about erection, stamina, vaginismus, STI testing, hormones, or intimacy? Post your doubt anonymously without judgement — NMC-verified sexologists review and answer directly.\n\nAsk a Doubt Privately\nBook 1-on-1 Consultation\n\nSafe, Clinician-Moderated Forum\n\nYour identity stays hidden by default.\n\n4\n\nTotal Doubts\n\n",
+      "bodyLength": 4515,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 4632,
+      "h1": [
+        "Ask Your Intimate Health Doubt. Get Verified Doctor Answers."
+      ]
+    },
+    "networkErrors": []
+  },
+  {
+    "environment": "local",
+    "route": "/privacy-standards",
+    "mobile": {
+      "url": "http://127.0.0.1:5173/privacy-standards",
+      "title": "Privacy Standards & Confidentiality | Nayacura",
+      "h1": [
+        "Our Uncompromising Privacy & Discretion Standards"
+      ],
+      "text": "Skip to main content\nBook\n100% PRIVACY & PATIENT DIGNITY\nOur Uncompromising Privacy & Discretion Standards\n\nWe understand how personal sexual health is. That's why every interaction on Nayacura is designed to guarantee complete confidentiality, anonymity, and zero judgment.\n\n100% Plain Brown Box Delivery\nAnonymous Barcodes & 256-Bit Encryption\n1. 100% Unbranded Plain Brown Box Packaging\n\nAll medications, vitality supplements, and home test kits a",
+      "bodyLength": 2536,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 2653,
+      "h1": [
+        "Our Uncompromising Privacy & Discretion Standards"
+      ]
+    },
+    "networkErrors": []
+  },
+  {
+    "environment": "local",
+    "route": "/for-sexologists",
+    "mobile": {
+      "url": "http://127.0.0.1:5173/for-sexologists",
+      "title": "For Sexologists — Join Our Verified Clinician Network | Nayacura",
+      "h1": [
+        "Join the Nayacura Sexual Medicine Network"
+      ],
+      "text": "Skip to main content\nBook\nFOR HEALTHCARE PROVIDERS & SPECIALISTS\nJoin the Nayacura Sexual Medicine Network\n\nExpand your clinical practice, consult thousands of verified patients seeking confidential care, and practice with state-of-the-art encrypted EMR and teleconsult tools.\n\nApply to Join Network\nEncrypted EMR & 100% Patient Anonymity\nHigh Patient Intent\n\nConnect with patients genuinely seeking help for ED, PE, vaginismus, and hormonal health w",
+      "bodyLength": 2102,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 2219,
+      "h1": [
+        "Join the Nayacura Sexual Medicine Network"
+      ]
+    },
+    "networkErrors": []
+  },
+  {
+    "environment": "local",
+    "route": "/about",
+    "mobile": {
+      "url": "http://127.0.0.1:5173/about",
+      "title": "About Nayacura — Confidential Sexual Wellness Care",
+      "h1": [
+        "Normalizing Sexual Health & Intimate Wellness in India"
+      ],
+      "text": "Skip to main content\nBook\nOUR CLINICAL MISSION\nNormalizing Sexual Health & Intimate Wellness in India\n\nOver 200 million Indians experience intimate concerns—from erectile dysfunction and premature ejaculation to vaginismus and performance anxiety. Yet over 90% suffer in silence due to guilt and stigma. Nayacura is here to change this with evidence-based medicine and total privacy.\n\nMCI & European Board Standards\n100% Anonymous & Zero Judgment\nWhy",
+      "bodyLength": 2076,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 2193,
+      "h1": [
+        "Normalizing Sexual Health & Intimate Wellness in India"
+      ]
+    },
+    "networkErrors": []
+  },
+  {
+    "environment": "local",
+    "route": "/contact",
+    "mobile": {
+      "url": "http://127.0.0.1:5173/contact",
+      "title": "Contact Nayacura — Private Support",
+      "h1": [
+        "Confidential Contact & 24x7 Helpline"
+      ],
+      "text": "Skip to main content\nBook\n100% CONFIDENTIAL SUPPORT\nConfidential Contact & 24x7 Helpline\n\nHave questions about sexual health consultations, lab testing, or discreet packaging? Our medical coordinators are here to assist you privately.\n\nsupport@nayacura.com\n+91 98400 12345 (Confidential Desk)\nPrivate Response Within 15 Mins\n24x7 Anonymous Helpline\n\nToll-free across India\n\n1800-200-NAYA (6292)\nConfidential Email Support\n\nFacing any issue? Write to ",
+      "bodyLength": 1717,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 1834,
+      "h1": [
+        "Confidential Contact & 24x7 Helpline"
+      ]
+    },
+    "networkErrors": []
+  },
+  {
+    "environment": "local",
+    "route": "/login",
+    "mobile": {
+      "url": "http://127.0.0.1:5173/login",
+      "title": "Private Portal | Nayacura",
+      "h1": [
+        "Welcome to Nayacura"
+      ],
+      "text": "Skip to main content\nBook\nHome\nPatient Sign In\nPatient\nDoctor\nAdmin\n100% CONFIDENTIAL PATIENT SIGN IN\nWelcome to Nayacura\n\nSign in to access your confidential doctor appointments, certified prescriptions, lab reports, and discreet orders.\n\nSign In (Email)\nRegister with Email\nEMAIL ADDRESS\nPASSWORD\nForgot password?\nSign In to PATIENT Console\nDEMO ACCESS\nPreview patient workspace\nLaunch demo →\n256-Bit HIPAA Encrypted\nNMC Verified Protocol\nLeast Pri",
+      "bodyLength": 2076,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 2225,
+      "h1": [
+        "Welcome to Nayacura"
+      ]
+    },
+    "evidence": "screenshots/local-mobile--login.png",
+    "networkErrors": []
+  },
+  {
+    "environment": "local",
+    "route": "/doctor-login",
+    "mobile": {
+      "url": "http://127.0.0.1:5173/doctor-login",
+      "title": "Private Portal | Nayacura",
+      "h1": [
+        "Clinician Consultation Portal"
+      ],
+      "text": "Skip to main content\nBook\nHome\nDoctor Sign In\nPatient\nDoctor\nAdmin\nVERIFIED CLINICIAN & MEDICAL SPECIALIST ACCESS\nClinician Consultation Portal\n\nSign in to your private clinician suite. Access today’s patient queue, encrypted HD video rooms, and E-Prescription stamping.\n\nSign in with the email and password from your approval mail\nDOCTOR EMAIL ADDRESS\nPASSWORD\nForgot password?\nSign In to DOCTOR Console\nDEMO ACCESS\nPreview doctor workspace\nLaunch d",
+      "bodyLength": 2189,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 2338,
+      "h1": [
+        "Clinician Consultation Portal"
+      ]
+    },
+    "networkErrors": []
+  },
+  {
+    "environment": "local",
+    "route": "/admin-login",
+    "mobile": {
+      "url": "http://127.0.0.1:5173/admin-login",
+      "title": "Private Portal | Nayacura",
+      "h1": [
+        "Administration Console"
+      ],
+      "text": "Skip to main content\nBook\nHome\nAdmin Sign In\nPatient\nDoctor\nAdmin\nPLATFORM ADMINISTRATION & OPERATIONS\nAdministration Console\n\nLeast-privilege operational access for doctor credentialing, plain-box courier dispatch, and platform security auditing.\n\nSign in with the email and password from your approval mail\nADMINISTRATOR EMAIL\nSECURITY MASTER PASSWORD\nForgot password?\nSign In to ADMIN Console\nDEMO ACCESS\nPreview admin workspace\nLaunch demo →\n256-",
+      "bodyLength": 2130,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 2279,
+      "h1": [
+        "Administration Console"
+      ]
+    },
+    "networkErrors": []
+  },
+  {
+    "environment": "local",
+    "route": "/doctor-register",
+    "mobile": {
+      "url": "http://127.0.0.1:5173/doctor-register",
+      "title": "Apply as a Clinician | Nayacura",
+      "h1": [
+        "Apply as a Clinician"
+      ],
+      "text": "Skip to main content\nBook\nBack to clinician sign in\nVERIFIED CLINICIAN ONBOARDING\nApply as a Clinician\n\nSubmit your verified credentials to establish your private practice on Nayacura. Every application is reviewed by our medical governance team within 24–48 hours.\n\n256-bit encrypted\nMedical board vetted\n24–48h review\n01. PROFESSIONAL PROFILE & EMAIL\nFULL NAME *\nPROFESSIONAL EMAIL *\nWelcome & login credentials are sent from hello@nayacura.com (no",
+      "bodyLength": 3332,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 3481,
+      "h1": [
+        "Apply as a Clinician"
+      ]
+    },
+    "networkErrors": []
+  },
+  {
+    "environment": "local",
+    "route": "/forgot-password",
+    "mobile": {
+      "url": "http://127.0.0.1:5173/forgot-password",
+      "title": "Forgot Password — Nayacura",
+      "h1": [
+        "A way back in."
+      ],
+      "text": "Back to site\nYour private Nayacura space\n\nACCOUNT RECOVERY\n\nA way back in.\n\nEnter the email address on your account. We will send a single-use link that expires in 30 minutes.\n\nEMAIL ADDRESS\nSend reset link\nBack to sign in\n\n© 2026 Nayacura\n\nPrivacy\nTerms\nSupport",
+      "bodyLength": 262,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 262,
+      "h1": [
+        "A way back in."
+      ]
+    },
+    "networkErrors": []
+  },
+  {
+    "environment": "local",
+    "route": "/reset-password",
+    "mobile": {
+      "url": "http://127.0.0.1:5173/reset-password",
+      "title": "Reset Password — Nayacura",
+      "h1": [
+        "This link is incomplete."
+      ],
+      "text": "Back to site\nYour private Nayacura space\nThis link is incomplete.\n\nA valid password reset link is required. Request a new one from the sign-in page.\n\nRequest a new link\n\n© 2026 Nayacura\n\nPrivacy\nTerms\nSupport",
+      "bodyLength": 208,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 208,
+      "h1": [
+        "This link is incomplete."
+      ]
+    },
+    "networkErrors": []
+  },
+  {
+    "environment": "local",
+    "route": "/ai",
+    "mobile": {
+      "url": "http://127.0.0.1:5173/ai",
+      "title": "Naya AI — Private Clinical Wellness Companion — Nayacura",
+      "h1": [
+        "Your Space, Your Conversation. Ask Freely, We Listen Without Judgement. Private Intimate Health, Guided by Real CliniciansYour Space,Your ConversationAsk Freely,We Listen Without JudgementPrivate Intimate Health,Guided by Real Clinicians"
+      ],
+      "text": "Back to Nayacura\nNaya Care\nEnglish\nதமிழ்\nTanglish\nBook a doctor\n↗\nYour Space, Your Conversation. Ask Freely, We Listen Without Judgement. Private Intimate Health, Guided by Real Clinicians\nYour Space,\nYour Conversation\nAsk Freely,\nWe Listen Without Judgement\nPrivate Intimate Health,\nGuided by Real Clinicians\n\n100% confidential clinical intimate health companion. Ask freely in English, தமிழ், or Tanglish.\n\n💬 Clinical Chat\n🩺 Specialist Guide\nI fe",
+      "bodyLength": 645,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 842,
+      "h1": [
+        "Your Space, Your Conversation. Ask Freely, We Listen Without Judgement. Private Intimate Health, Guided by Real CliniciansYour Space,Your ConversationAsk Freely,We Listen Without JudgementPrivate Intimate Health,Guided by Real Clinicians"
+      ]
+    },
+    "evidence": "screenshots/local-mobile--ai.png",
+    "networkErrors": []
+  },
+  {
+    "environment": "local",
+    "route": "/legal/privacy",
+    "mobile": {
+      "url": "http://127.0.0.1:5173/legal/privacy",
+      "title": "Privacy Policy — Draft — Nayacura",
+      "h1": [
+        "Privacy Policy"
+      ],
+      "text": "Home\nLegal & trust\nPrivacy Policy\n\nLEGAL & TRUST\n\nPrivacy Policy\n\nWhat Nayacura would collect, why it would collect it, how long it would keep it, and the choices available to you.\n\nPRE-LAUNCH DRAFT\nLast updated 11 November 2026\n\nThis document is a draft and requires legal review.\n\nIt is a product prototype, not legal advice or a binding policy. The future operating entity, jurisdiction, data practices, clinical governance and payment arrangement",
+      "bodyLength": 5138,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 5138,
+      "h1": [
+        "Privacy Policy"
+      ]
+    },
+    "networkErrors": []
+  },
+  {
+    "environment": "local",
+    "route": "/patient-dashboard",
+    "mobile": {
+      "url": "http://127.0.0.1:5173/patient-dashboard",
+      "title": "Private Portal | Nayacura",
+      "h1": [
+        "Welcome back, Patient"
+      ],
+      "text": "PATIENT PORTAL\n\nDashboard Overview\nMy Appointments\nVideo Consultation\nPrescriptions\nLab Reports\nMy Orders\nPayments\nNaya AI Chats\n\nACCOUNT\n\nMy Profile\nPrivacy & Security\nHelp & Support\nsupport@nayacura.com\nLogout\n\nPATIENT PORTAL\n\nDashboard Overview\nP\nWelcome back, Patient\n\nManage your consultations, prescriptions, tests and wellness care in one place.\n\nBook Appointment\nAsk Naya AI\nAPPOINTMENTS\n0\nConsultations\nPRESCRIPTIONS\n0\nMedical slips\nLAB REPO",
+      "bodyLength": 693,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 701,
+      "h1": [
+        "Welcome back, Patient"
+      ]
+    },
+    "networkErrors": []
+  },
+  {
+    "environment": "local",
+    "route": "/doctor-dashboard",
+    "mobile": {
+      "url": "http://127.0.0.1:5173/doctor-dashboard",
+      "title": "Private Portal | Nayacura",
+      "h1": [
+        "Welcome back, Clinician"
+      ],
+      "text": "DOCTOR PORTAL\n\nDashboard Overview\nToday's Queue\nPatient Doubts (Q&A)\n2\nVideo Consultation Suite\nE-Prescriptions\nPatient Records (EMR)\nPractice Schedule\nProfile & Security\nC\n\nClinician\n\nClinical Specialist\n\nDOCTOR PORTAL\n\nDashboard Overview\nC\nVERIFIED CLINICIAN SUITE\nWelcome back, Clinician\n\nManage your patient queue, issue certified digital tele-prescriptions, and review confidential diagnostic EMRs.\n\nEnter HD Video Suite\n+ Write Digital Rx\nToday",
+      "bodyLength": 1405,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 1434,
+      "h1": [
+        "Welcome back, Clinician"
+      ]
+    },
+    "networkErrors": []
+  },
+  {
+    "environment": "local",
+    "route": "/admin-dashboard",
+    "mobile": {
+      "url": "http://127.0.0.1:5173/admin-dashboard",
+      "title": "Private Portal | Nayacura",
+      "h1": [
+        "Administrator Sign In"
+      ],
+      "text": "ADMIN SESSION REQUIRED\nAdministrator Sign In\n\nClinician applications, credential approvals, and live operations require a verified Admin session.\n\nADMINISTRATOR EMAIL\nPASSWORD\nSign In to Admin Console\n← Return to Nayacura Home\nForgot password?",
+      "bodyLength": 243,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 243,
+      "h1": [
+        "Administrator Sign In"
+      ]
+    },
+    "networkErrors": []
+  },
+  {
+    "environment": "local",
+    "route": "/qa-page-does-not-exist",
+    "mobile": {
+      "url": "http://127.0.0.1:5173/qa-page-does-not-exist",
+      "title": "Page not found | Nayacura",
+      "h1": [
+        "Page not found"
+      ],
+      "text": "Skip to main content\nBook\n404\nPage not found\n\nThe page you are looking for may have been moved or does not exist. You can return home or connect with a verified specialist below.\n\nBack to Home\nConsult Sexologist\nAsk Naya AI\nNAYACURA\nAbout Our Mission\nCareers\nHiring\nPress & Research\nSexual Health Feed\nAsk a Doctor (Q&A)\nConfidential Contact\nsupport@nayacura.com\n256-Bit Data Privacy\nSEXUAL WELLNESS\nErectile Dysfunction Care\nPremature Ejaculation Ca",
+      "bodyLength": 1232,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 1349,
+      "h1": [
+        "Page not found"
+      ]
+    },
+    "networkErrors": []
+  },
+  {
+    "environment": "live",
+    "route": "/",
+    "mobile": {
+      "url": "https://nayacura.com/",
+      "title": "Confidential Sexual Wellness, Verified Sexologists & Intimate Care | Nayacura",
+      "h1": [
+        "Science-Backed Sexual Wellness Reimagined with NayacuraScience-Backed Sexual Wellness Reimagined with nayacuraConfidential Sexual Wellness Guided by Verified SpecialistsJudgment-Free Intimate Care For Your Body and Your Pace"
+      ],
+      "text": "Skip to main content\nBook\nScience-Backed Sexual Wellness Reimagined with Nayacura\nScience-Backed Sexual Wellness Reimagined with nayacura\nConfidential Sexual Wellness Guided by Verified Specialists\nJudgment-Free Intimate Care For Your Body and Your Pace\n\nOvercome erectile dysfunction, premature ejaculation, low libido, vaginismus and intimate anxiety with verified sexologists, discreet at-home testing, and judgment-free medical care.\n\nBook Appoin",
+      "bodyLength": 13445,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 13888,
+      "h1": [
+        "Science-Backed Sexual Wellness Reimagined with NayacuraScience-Backed Sexual Wellness Reimagined with nayacuraConfidential Sexual Wellness Guided by Verified SpecialistsJudgment-Free Intimate Care For Your Body and Your Pace"
+      ]
+    },
+    "evidence": "screenshots/live-mobile--.png",
+    "networkErrors": []
+  },
+  {
+    "environment": "live",
+    "route": "/consult-sexologist",
+    "mobile": {
+      "url": "https://nayacura.com/consult-sexologist",
+      "title": "Consult Verified Sexologists Online (Video & Audio) | Nayacura",
+      "h1": [
+        "Top Sexologists & Sexual Wellness Doctors in Chennai"
+      ],
+      "text": "Skip to main content\nBook\n100% CONFIDENTIAL & JUDGMENT-FREE SPECIALISTS\nTop Sexologists & Sexual Wellness Doctors in Chennai\n\nConsult verified European Board & MCI certified sexologists online via confidential video or audio call with zero waiting time.\n\nInstant Video / Audio Consult in 60s\nMCI & European Board Certified\n100% Online • Video & Audio\nAll Specialists\nClinical Sexologist\n180\nAndrologist & Urologist\n140\nWomen’s Sexual Health\n125\nPsych",
+      "bodyLength": 5560,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 5677,
+      "h1": [
+        "Top Sexologists & Sexual Wellness Doctors in Chennai"
+      ]
+    },
+    "evidence": "screenshots/live-mobile--consult-sexologist.png",
+    "networkErrors": []
+  },
+  {
+    "environment": "live",
+    "route": "/video-consult",
+    "mobile": {
+      "url": "https://nayacura.com/video-consult",
+      "title": "Private Video Consultation with Sexologists | Nayacura",
+      "h1": [
+        "Consult Top Sexologists Online in 60 Seconds"
+      ],
+      "text": "Skip to main content\nBook\n100% CONFIDENTIAL ONLINE CONSULTATION\nConsult Top Sexologists Online in 60 Seconds\n\nSkip travel and waiting rooms. Talk privately about ED, premature ejaculation, low libido, vaginismus or STI doubts with verified European Board & MCI certified sexologists.\n\nConnect to Doctor Now (Audio/Video)\nAudio-Only Option (Camera Off)\n256-Bit Encrypted Session\n100% CONFIDENTIAL & JUDGMENT-FREE SPECIALISTS\nTop Sexologists & Sexual W",
+      "bodyLength": 5912,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 6029,
+      "h1": [
+        "Consult Top Sexologists Online in 60 Seconds"
+      ]
+    },
+    "networkErrors": []
+  },
+  {
+    "environment": "live",
+    "route": "/lab-tests",
+    "mobile": {
+      "url": "https://nayacura.com/lab-tests",
+      "title": "Confidential At-Home Hormone & STI Tests | Nayacura",
+      "h1": [
+        "Discreet At-Home Hormone & STI Testing"
+      ],
+      "text": "Skip to main content\nBook\n100% CONFIDENTIAL & ANONYMOUS DIAGNOSTIC TESTING\nDiscreet At-Home Hormone & STI Testing\n\nTestosterone, hormone panels, and complete STI screening in Chennai. Samples collected in plain unbranded packaging with anonymous barcode tracking and 24-hour digital delivery.\n\nBook Diagnostic Test Package\n100% Plain Unbranded Outer Box\nNABL & ICMR Certified Lab Network\n100% Plain Packaging\nNo medical labels on kit\nAnonymous Barcod",
+      "bodyLength": 3357,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 3474,
+      "h1": [
+        "Discreet At-Home Hormone & STI Testing"
+      ]
+    },
+    "networkErrors": []
+  },
+  {
+    "environment": "live",
+    "route": "/intimate-procedures",
+    "mobile": {
+      "url": "https://nayacura.com/intimate-procedures",
+      "title": "Intimate Wellness Procedures & Treatments | Nayacura",
+      "h1": [
+        "Painless, Minimally Invasive & Discreet Procedures"
+      ],
+      "text": "Skip to main content\nBook\nNAYACURA CARE • CLINICAL INTIMATE PROCEDURES\nPainless, Minimally Invasive & Discreet Procedures\n\nFrom modern ZSR laser circumcision to non-invasive acoustic shockwave therapy for ED and vaginismus interventions, experience world-class intimate surgery with total confidentiality.\n\nBook Free Confidential Procedure Consult\n0% Interest EMI Available\nDedicated Care Coordinator\n100% Privacy & Discretion\n\nPrivate room consultat",
+      "bodyLength": 3254,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 3371,
+      "h1": [
+        "Painless, Minimally Invasive & Discreet Procedures"
+      ]
+    },
+    "networkErrors": []
+  },
+  {
+    "environment": "live",
+    "route": "/wellness-store",
+    "mobile": {
+      "url": "https://nayacura.com/wellness-store",
+      "title": "Discreet Sexual Wellness Store — Plain Packaging | Nayacura",
+      "h1": [
+        "A Little Care. A Lot More Confidence."
+      ],
+      "text": "Skip to main content\nBook\nHome\nWellness Store\nTrack Orders\nMy bag\n0\nTHE NAYACURA WELLNESS STORE\nA Little Care. A Lot More Confidence.\n\nDoctor-formulated intimate essentials, natural vitality boosters, and clinically tested treatments. Delivered with complete discretion and zero judgment.\n\n100% Plain Box Delivery\nFree Shipping Above ₹799\nDiscreet Anonymous Packaging\nExplore Products\nConsult a Doctor\n\n100% Plain Discreet Packaging\n\nPlain brown card",
+      "bodyLength": 4202,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 4468,
+      "h1": [
+        "A Little Care. A Lot More Confidence."
+      ]
+    },
+    "evidence": "screenshots/live-mobile--wellness-store.png",
+    "networkErrors": []
+  },
+  {
+    "environment": "live",
+    "route": "/health-feed",
+    "mobile": {
+      "url": "https://nayacura.com/health-feed",
+      "title": "Sexual Health Guides & Expert Articles | Nayacura",
+      "h1": [
+        "Read Top Articles from Sexual Health Experts"
+      ],
+      "text": "Skip to main content\nBook\nNAYACURA HEALTH FEED\nRead Top Articles from Sexual Health Experts\n\nEvidence-based intimate health knowledge verified by senior sexologists, urologists, and gynecologists.\n\nMedically Reviewed by Certified Sexologists\nFresh selection daily\nWomen's Sexual Wellness\n4 min read\nUnderstanding PCOS and Intimacy\n\nPCOS can affect desire, comfort and body image. How hormonal management and psychological support fit together.\n\nD\nDr.",
+      "bodyLength": 4023,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 4140,
+      "h1": [
+        "Read Top Articles from Sexual Health Experts"
+      ]
+    },
+    "networkErrors": []
+  },
+  {
+    "environment": "live",
+    "route": "/ask-doctor",
+    "mobile": {
+      "url": "https://nayacura.com/ask-doctor",
+      "title": "Ask a Doctor — Anonymous Sexual Health Q&A | Nayacura",
+      "h1": [
+        "Ask Your Intimate Health Doubt. Get Verified Doctor Answers."
+      ],
+      "text": "Skip to main content\nBook\n100% ANONYMOUS SEXUAL HEALTH Q&A\nAsk Your Intimate Health Doubt. Get Verified Doctor Answers.\n\nHave a question about erection, stamina, vaginismus, STI testing, hormones, or intimacy? Post your doubt anonymously without judgement — NMC-verified sexologists review and answer directly.\n\nAsk a Doubt Privately\nBook 1-on-1 Consultation\n\nSafe, Clinician-Moderated Forum\n\nYour identity stays hidden by default.\n\n4\n\nTotal Doubts\n\n",
+      "bodyLength": 4515,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 4632,
+      "h1": [
+        "Ask Your Intimate Health Doubt. Get Verified Doctor Answers."
+      ]
+    },
+    "networkErrors": []
+  },
+  {
+    "environment": "live",
+    "route": "/privacy-standards",
+    "mobile": {
+      "url": "https://nayacura.com/privacy-standards",
+      "title": "Privacy Standards & Confidentiality | Nayacura",
+      "h1": [
+        "Our Uncompromising Privacy & Discretion Standards"
+      ],
+      "text": "Skip to main content\nBook\n100% PRIVACY & PATIENT DIGNITY\nOur Uncompromising Privacy & Discretion Standards\n\nWe understand how personal sexual health is. That's why every interaction on Nayacura is designed to guarantee complete confidentiality, anonymity, and zero judgment.\n\n100% Plain Brown Box Delivery\nAnonymous Barcodes & 256-Bit Encryption\n1. 100% Unbranded Plain Brown Box Packaging\n\nAll medications, vitality supplements, and home test kits a",
+      "bodyLength": 2536,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 2653,
+      "h1": [
+        "Our Uncompromising Privacy & Discretion Standards"
+      ]
+    },
+    "networkErrors": []
+  },
+  {
+    "environment": "live",
+    "route": "/for-sexologists",
+    "mobile": {
+      "url": "https://nayacura.com/for-sexologists",
+      "title": "For Sexologists — Join Our Verified Clinician Network | Nayacura",
+      "h1": [
+        "Join the Nayacura Sexual Medicine Network"
+      ],
+      "text": "Skip to main content\nBook\nFOR HEALTHCARE PROVIDERS & SPECIALISTS\nJoin the Nayacura Sexual Medicine Network\n\nExpand your clinical practice, consult thousands of verified patients seeking confidential care, and practice with state-of-the-art encrypted EMR and teleconsult tools.\n\nApply to Join Network\nEncrypted EMR & 100% Patient Anonymity\nHigh Patient Intent\n\nConnect with patients genuinely seeking help for ED, PE, vaginismus, and hormonal health w",
+      "bodyLength": 2102,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 2219,
+      "h1": [
+        "Join the Nayacura Sexual Medicine Network"
+      ]
+    },
+    "networkErrors": []
+  },
+  {
+    "environment": "live",
+    "route": "/about",
+    "mobile": {
+      "url": "https://nayacura.com/about",
+      "title": "About Nayacura — Confidential Sexual Wellness Care",
+      "h1": [
+        "Normalizing Sexual Health & Intimate Wellness in India"
+      ],
+      "text": "Skip to main content\nBook\nOUR CLINICAL MISSION\nNormalizing Sexual Health & Intimate Wellness in India\n\nOver 200 million Indians experience intimate concerns—from erectile dysfunction and premature ejaculation to vaginismus and performance anxiety. Yet over 90% suffer in silence due to guilt and stigma. Nayacura is here to change this with evidence-based medicine and total privacy.\n\nMCI & European Board Standards\n100% Anonymous & Zero Judgment\nWhy",
+      "bodyLength": 2076,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 2193,
+      "h1": [
+        "Normalizing Sexual Health & Intimate Wellness in India"
+      ]
+    },
+    "networkErrors": []
+  },
+  {
+    "environment": "live",
+    "route": "/contact",
+    "mobile": {
+      "url": "https://nayacura.com/contact",
+      "title": "Contact Nayacura — Private Support",
+      "h1": [
+        "Confidential Contact & 24x7 Helpline"
+      ],
+      "text": "Skip to main content\nBook\n100% CONFIDENTIAL SUPPORT\nConfidential Contact & 24x7 Helpline\n\nHave questions about sexual health consultations, lab testing, or discreet packaging? Our medical coordinators are here to assist you privately.\n\nsupport@nayacura.com\n+91 98400 12345 (Confidential Desk)\nPrivate Response Within 15 Mins\n24x7 Anonymous Helpline\n\nToll-free across India\n\n1800-200-NAYA (6292)\nConfidential Email Support\n\nFacing any issue? Write to ",
+      "bodyLength": 1717,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 1834,
+      "h1": [
+        "Confidential Contact & 24x7 Helpline"
+      ]
+    },
+    "networkErrors": []
+  },
+  {
+    "environment": "live",
+    "route": "/login",
+    "mobile": {
+      "url": "https://nayacura.com/login",
+      "title": "Private Portal | Nayacura",
+      "h1": [
+        "Welcome to Nayacura"
+      ],
+      "text": "Skip to main content\nBook\nHome\nPatient Sign In\nPatient\nDoctor\nAdmin\n100% CONFIDENTIAL PATIENT SIGN IN\nWelcome to Nayacura\n\nSign in to access your confidential doctor appointments, certified prescriptions, lab reports, and discreet orders.\n\nSign In (Email)\nRegister with Email\nEMAIL ADDRESS\nPASSWORD\nForgot password?\nSign In to PATIENT Console\nDEMO ACCESS\nPreview patient workspace\nLaunch demo →\n256-Bit HIPAA Encrypted\nNMC Verified Protocol\nLeast Pri",
+      "bodyLength": 2076,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 2225,
+      "h1": [
+        "Welcome to Nayacura"
+      ]
+    },
+    "evidence": "screenshots/live-mobile--login.png",
+    "networkErrors": []
+  },
+  {
+    "environment": "live",
+    "route": "/doctor-login",
+    "mobile": {
+      "url": "https://nayacura.com/doctor-login",
+      "title": "Private Portal | Nayacura",
+      "h1": [
+        "Clinician Consultation Portal"
+      ],
+      "text": "Skip to main content\nBook\nHome\nDoctor Sign In\nPatient\nDoctor\nAdmin\nVERIFIED CLINICIAN & MEDICAL SPECIALIST ACCESS\nClinician Consultation Portal\n\nSign in to your private clinician suite. Access today’s patient queue, encrypted HD video rooms, and E-Prescription stamping.\n\nSign in with the email and password from your approval mail\nDOCTOR EMAIL ADDRESS\nPASSWORD\nForgot password?\nSign In to DOCTOR Console\nDEMO ACCESS\nPreview doctor workspace\nLaunch d",
+      "bodyLength": 2189,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 2338,
+      "h1": [
+        "Clinician Consultation Portal"
+      ]
+    },
+    "networkErrors": []
+  },
+  {
+    "environment": "live",
+    "route": "/admin-login",
+    "mobile": {
+      "url": "https://nayacura.com/admin-login",
+      "title": "Private Portal | Nayacura",
+      "h1": [
+        "Administration Console"
+      ],
+      "text": "Skip to main content\nBook\nHome\nAdmin Sign In\nPatient\nDoctor\nAdmin\nPLATFORM ADMINISTRATION & OPERATIONS\nAdministration Console\n\nLeast-privilege operational access for doctor credentialing, plain-box courier dispatch, and platform security auditing.\n\nSign in with the email and password from your approval mail\nADMINISTRATOR EMAIL\nSECURITY MASTER PASSWORD\nForgot password?\nSign In to ADMIN Console\nDEMO ACCESS\nPreview admin workspace\nLaunch demo →\n256-",
+      "bodyLength": 2130,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 2279,
+      "h1": [
+        "Administration Console"
+      ]
+    },
+    "networkErrors": []
+  },
+  {
+    "environment": "live",
+    "route": "/doctor-register",
+    "mobile": {
+      "url": "https://nayacura.com/doctor-register",
+      "title": "Apply as a Clinician | Nayacura",
+      "h1": [
+        "Apply as a Clinician"
+      ],
+      "text": "Skip to main content\nBook\nBack to clinician sign in\nVERIFIED CLINICIAN ONBOARDING\nApply as a Clinician\n\nSubmit your verified credentials to establish your private practice on Nayacura. Every application is reviewed by our medical governance team within 24–48 hours.\n\n256-bit encrypted\nMedical board vetted\n24–48h review\n01. PROFESSIONAL PROFILE & EMAIL\nFULL NAME *\nPROFESSIONAL EMAIL *\nWelcome & login credentials are sent from hello@nayacura.com (no",
+      "bodyLength": 3332,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 3481,
+      "h1": [
+        "Apply as a Clinician"
+      ]
+    },
+    "networkErrors": []
+  },
+  {
+    "environment": "live",
+    "route": "/forgot-password",
+    "mobile": {
+      "url": "https://nayacura.com/forgot-password",
+      "title": "Forgot Password — Nayacura",
+      "h1": [
+        "A way back in."
+      ],
+      "text": "Back to site\nYour private Nayacura space\n\nACCOUNT RECOVERY\n\nA way back in.\n\nEnter the email address on your account. We will send a single-use link that expires in 30 minutes.\n\nEMAIL ADDRESS\nSend reset link\nBack to sign in\n\n© 2026 Nayacura\n\nPrivacy\nTerms\nSupport",
+      "bodyLength": 262,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 262,
+      "h1": [
+        "A way back in."
+      ]
+    },
+    "networkErrors": []
+  },
+  {
+    "environment": "live",
+    "route": "/reset-password",
+    "mobile": {
+      "url": "https://nayacura.com/reset-password",
+      "title": "Reset Password — Nayacura",
+      "h1": [
+        "This link is incomplete."
+      ],
+      "text": "Back to site\nYour private Nayacura space\nThis link is incomplete.\n\nA valid password reset link is required. Request a new one from the sign-in page.\n\nRequest a new link\n\n© 2026 Nayacura\n\nPrivacy\nTerms\nSupport",
+      "bodyLength": 208,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 208,
+      "h1": [
+        "This link is incomplete."
+      ]
+    },
+    "networkErrors": []
+  },
+  {
+    "environment": "live",
+    "route": "/ai",
+    "mobile": {
+      "url": "https://nayacura.com/ai",
+      "title": "Naya AI — Private Clinical Wellness Companion — Nayacura",
+      "h1": [
+        "Your Space, Your Conversation. Ask Freely, We Listen Without Judgement. Private Intimate Health, Guided by Real CliniciansYour Space,Your ConversationAsk Freely,We Listen Without JudgementPrivate Intimate Health,Guided by Real Clinicians"
+      ],
+      "text": "Back to Nayacura\nNaya Care\nEnglish\nதமிழ்\nTanglish\nBook a doctor\n↗\nYour Space, Your Conversation. Ask Freely, We Listen Without Judgement. Private Intimate Health, Guided by Real Clinicians\nYour Space,\nYour Conversation\nAsk Freely,\nWe Listen Without Judgement\nPrivate Intimate Health,\nGuided by Real Clinicians\n\n100% confidential clinical intimate health companion. Ask freely in English, தமிழ், or Tanglish.\n\n💬 Clinical Chat\n🩺 Specialist Guide\nI fe",
+      "bodyLength": 645,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 842,
+      "h1": [
+        "Your Space, Your Conversation. Ask Freely, We Listen Without Judgement. Private Intimate Health, Guided by Real CliniciansYour Space,Your ConversationAsk Freely,We Listen Without JudgementPrivate Intimate Health,Guided by Real Clinicians"
+      ]
+    },
+    "evidence": "screenshots/live-mobile--ai.png",
+    "networkErrors": []
+  },
+  {
+    "environment": "live",
+    "route": "/legal/privacy",
+    "mobile": {
+      "url": "https://nayacura.com/legal/privacy",
+      "title": "Privacy Policy — Draft — Nayacura",
+      "h1": [
+        "Privacy Policy"
+      ],
+      "text": "Home\nLegal & trust\nPrivacy Policy\n\nLEGAL & TRUST\n\nPrivacy Policy\n\nWhat Nayacura would collect, why it would collect it, how long it would keep it, and the choices available to you.\n\nPRE-LAUNCH DRAFT\nLast updated 11 November 2026\n\nThis document is a draft and requires legal review.\n\nIt is a product prototype, not legal advice or a binding policy. The future operating entity, jurisdiction, data practices, clinical governance and payment arrangement",
+      "bodyLength": 5138,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 5138,
+      "h1": [
+        "Privacy Policy"
+      ]
+    },
+    "networkErrors": []
+  },
+  {
+    "environment": "live",
+    "route": "/patient-dashboard",
+    "mobile": {
+      "url": "https://nayacura.com/patient-dashboard",
+      "title": "Private Portal | Nayacura",
+      "h1": [
+        "Welcome back, Patient"
+      ],
+      "text": "PATIENT PORTAL\n\nDashboard Overview\nMy Appointments\nVideo Consultation\nPrescriptions\nLab Reports\nMy Orders\nPayments\nNaya AI Chats\n\nACCOUNT\n\nMy Profile\nPrivacy & Security\nHelp & Support\nsupport@nayacura.com\nLogout\n\nPATIENT PORTAL\n\nDashboard Overview\nP\nWelcome back, Patient\n\nManage your consultations, prescriptions, tests and wellness care in one place.\n\nBook Appointment\nAsk Naya AI\nAPPOINTMENTS\n0\nConsultations\nPRESCRIPTIONS\n0\nMedical slips\nLAB REPO",
+      "bodyLength": 693,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 701,
+      "h1": [
+        "Welcome back, Patient"
+      ]
+    },
+    "networkErrors": []
+  },
+  {
+    "environment": "live",
+    "route": "/doctor-dashboard",
+    "mobile": {
+      "url": "https://nayacura.com/doctor-dashboard",
+      "title": "Private Portal | Nayacura",
+      "h1": [
+        "Welcome back, Clinician"
+      ],
+      "text": "DOCTOR PORTAL\n\nDashboard Overview\nToday's Queue\nPatient Doubts (Q&A)\n2\nVideo Consultation Suite\nE-Prescriptions\nPatient Records (EMR)\nPractice Schedule\nProfile & Security\nC\n\nClinician\n\nClinical Specialist\n\nDOCTOR PORTAL\n\nDashboard Overview\nC\nVERIFIED CLINICIAN SUITE\nWelcome back, Clinician\n\nManage your patient queue, issue certified digital tele-prescriptions, and review confidential diagnostic EMRs.\n\nEnter HD Video Suite\n+ Write Digital Rx\nToday",
+      "bodyLength": 1405,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 1434,
+      "h1": [
+        "Welcome back, Clinician"
+      ]
+    },
+    "networkErrors": [
+      "500 https://nayacura.com/api/booking-requests"
+    ]
+  },
+  {
+    "environment": "live",
+    "route": "/admin-dashboard",
+    "mobile": {
+      "url": "https://nayacura.com/admin-dashboard",
+      "title": "Private Portal | Nayacura",
+      "h1": [
+        "Administrator Sign In"
+      ],
+      "text": "ADMIN SESSION REQUIRED\nAdministrator Sign In\n\nClinician applications, credential approvals, and live operations require a verified Admin session.\n\nADMINISTRATOR EMAIL\nPASSWORD\nSign In to Admin Console\n← Return to Nayacura Home\nForgot password?",
+      "bodyLength": 243,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 243,
+      "h1": [
+        "Administrator Sign In"
+      ]
+    },
+    "networkErrors": []
+  },
+  {
+    "environment": "live",
+    "route": "/qa-page-does-not-exist",
+    "mobile": {
+      "url": "https://nayacura.com/qa-page-does-not-exist",
+      "title": "Page not found | Nayacura",
+      "h1": [
+        "Page not found"
+      ],
+      "text": "Skip to main content\nBook\n404\nPage not found\n\nThe page you are looking for may have been moved or does not exist. You can return home or connect with a verified specialist below.\n\nBack to Home\nConsult Sexologist\nAsk Naya AI\nNAYACURA\nAbout Our Mission\nCareers\nHiring\nPress & Research\nSexual Health Feed\nAsk a Doctor (Q&A)\nConfidential Contact\nsupport@nayacura.com\n256-Bit Data Privacy\nSEXUAL WELLNESS\nErectile Dysfunction Care\nPremature Ejaculation Ca",
+      "bodyLength": 1232,
+      "overflow": false,
+      "brokenImages": [],
+      "errorText": false
+    },
+    "desktop": {
+      "overflow": false,
+      "bodyLength": 1349,
+      "h1": [
+        "Page not found"
+      ]
+    },
+    "networkErrors": []
+  }
+]

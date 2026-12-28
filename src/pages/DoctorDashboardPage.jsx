@@ -433,6 +433,7 @@ export default function DoctorDashboardPage({ user, onLogout, onUpdateUser }) {
   };
 
   // Patients Queue — hydrated live from confirmed bookings for this clinician.
+  const [bookingLoadError, setBookingLoadError] = useState('');
   const [patientsQueue, setPatientsQueue] = useState(() =>
     listDoctorBookings(doctor.name).map(toDoctorQueueEntry),
   );
@@ -442,10 +443,10 @@ export default function DoctorDashboardPage({ user, onLogout, onUpdateUser }) {
       setPatientsQueue(listDoctorBookings(doctor.name).map(toDoctorQueueEntry));
     };
     syncLocal();
-    void hydrateDoctorBookings(doctor.name);
+    void hydrateDoctorBookings(doctor.name, { onError: setBookingLoadError });
     const unsubscribe = subscribeBookings(syncLocal);
     const poll = window.setInterval(() => {
-      void hydrateDoctorBookings(doctor.name);
+      void hydrateDoctorBookings(doctor.name, { onError: setBookingLoadError });
     }, 15000);
     return () => {
       unsubscribe();
@@ -842,6 +843,7 @@ export default function DoctorDashboardPage({ user, onLogout, onUpdateUser }) {
 
         {/* MAIN BODY CONTAINER */}
         <div className="px-4 py-5 sm:px-6 lg:px-8">
+          {bookingLoadError && <p role="alert" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{bookingLoadError}</p>}
 
           {/* ==================== A. DASHBOARD OVERVIEW ==================== */}
           {activeSection === 'overview' && (
