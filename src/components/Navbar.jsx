@@ -12,7 +12,7 @@ import {
   Lock, 
   Menu, 
   X,
-  Sparkles,
+  BrainCircuit,
   LogOut,
   MessageCircleQuestion
 } from 'lucide-react';
@@ -229,7 +229,7 @@ export default function Navbar({
               className="flex items-center space-x-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-600 hover:from-emerald-700 hover:to-teal-700 px-3 2xl:px-3.5 py-2 text-xs font-bold text-white shadow-md hover:shadow-emerald-500/30 transition-all hover:scale-102 group"
               title="Open Naya AI Confidential Chat"
             >
-              <Sparkles className="h-3.5 w-3.5 text-emerald-200 group-hover:rotate-12 transition-transform animate-pulse" />
+              <BrainCircuit className="h-4 w-4 text-emerald-200 group-hover:scale-110 transition-transform" />
               <span>AI Chat</span>
               <span className="px-1.5 py-0.5 rounded-full bg-white/20 text-white text-[9px] font-black uppercase tracking-wider">
                 AI
@@ -340,7 +340,7 @@ export default function Navbar({
               onClick={() => setMobileMenuOpen(false)}
               className="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 font-bold text-sm text-white flex items-center justify-center gap-2 shadow-sm"
             >
-              <Sparkles className="w-4 h-4 text-emerald-200 animate-pulse" />
+              <BrainCircuit className="w-4 h-4 text-emerald-200" />
               <span>Launch Naya AI Chat</span>
               <span className="px-1.5 py-0.2 rounded bg-white/20 text-[10px] font-black uppercase">AI</span>
             </Link>
