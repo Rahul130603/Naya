@@ -1,13 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { Lock, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, CreditCard, Landmark, Loader2, Lock, ShieldCheck, Smartphone } from 'lucide-react';
 import Modal from './ui/Modal';
 import VideoCallRoom from './VideoCallRoom';
 import { roomCodeFor } from '../lib/videoRoom';
 import { SYMPTOMS_LIST, DOCTORS } from '../data/healthcareData';
 
 export default function VideoConsultModal({ isOpen, onClose, preselectedDoctor = null }) {
-  const [step, setStep] = useState('select'); // 'select' | 'matching' | 'connected'
+  const [step, setStep] = useState('select'); // 'select' | 'payment' | 'matching' | 'connected'
   const [selectedConcern, setSelectedConcern] = useState(SYMPTOMS_LIST[0].name);
+  const [paymentMethod, setPaymentMethod] = useState('upi'); // 'upi' | 'card' | 'netbanking'
+  const [isPaying, setIsPaying] = useState(false);
+  const [demoPaymentRef, setDemoPaymentRef] = useState('');
 
   const assignedDoctor = preselectedDoctor || DOCTORS[0];
   const roomCode = roomCodeFor(assignedDoctor.name);
@@ -32,7 +35,21 @@ export default function VideoConsultModal({ isOpen, onClose, preselectedDoctor =
 
   const handleEndCall = () => {
     setStep('select');
+    setIsPaying(false);
+    setDemoPaymentRef('');
     onClose();
+  };
+
+  const handleDemoPay = () => {
+    if (isPaying) return;
+    setIsPaying(true);
+    const ref = `DEMO-PAY-${Math.floor(100000 + Math.random() * 900000)}`;
+    setTimeout(() => {
+      setDemoPaymentRef(ref);
+      setIsPaying(false);
+      recordConsultRequest();
+      setStep('matching');
+    }, 1200);
   };
 
   /** Lets the admin console see that a consult was requested (best effort). */
@@ -140,23 +157,115 @@ export default function VideoConsultModal({ isOpen, onClose, preselectedDoctor =
           </div>
 
           <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-2 text-xs text-slate-600">
-            <div className="flex justify-between font-bold text-slate-800">
+            <div className="flex justify-between gap-3 font-bold text-slate-800">
               <span>Consultation Fee:</span>
               <span>₹{assignedDoctor.videoFee}</span>
             </div>
-            <div className="flex justify-between text-slate-500">
-              <span>Includes:</span>
-              <span>15-20 Min Private Audio or Video Session + Official Digital Prescription + Free 7-Day Follow-up</span>
+            <div className="flex justify-between gap-3 text-slate-500">
+              <span className="shrink-0">Includes:</span>
+              <span className="text-right">15-20 Min Private Audio or Video Session + Official Digital Prescription + Free 7-Day Follow-up</span>
             </div>
           </div>
 
           <button
-            onClick={() => { recordConsultRequest(); setStep('matching'); }}
+            type="button"
+            onClick={() => setStep('payment')}
             className="w-full py-3.5 rounded-2xl bg-brand-green hover:bg-brand-green-dark text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2"
           >
             <Lock className="w-4 h-4" />
-            <span>Start Confidential Consultation (₹{assignedDoctor.videoFee})</span>
+            <span>Continue to Payment (₹{assignedDoctor.videoFee})</span>
           </button>
+        </div>
+      )}
+
+      {step === 'payment' && (
+        <div className="space-y-5">
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3.5 flex items-start gap-2.5 text-xs text-amber-900">
+            <ShieldCheck className="w-4 h-4 mt-0.5 shrink-0 text-amber-600" />
+            <div>
+              <p className="font-bold">DEMO PAYMENT MODE</p>
+              <p className="text-[11px] text-amber-800 mt-0.5">
+                No real money will be charged. No card number or UPI PIN is required for this demo checkout.
+              </p>
+            </div>
+          </div>
+
+          <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-2 text-xs">
+            <div className="flex justify-between gap-3 text-slate-600">
+              <span>Specialist</span>
+              <span className="font-bold text-slate-800 text-right">{assignedDoctor.name}</span>
+            </div>
+            <div className="flex justify-between gap-3 text-slate-600">
+              <span>Concern</span>
+              <span className="font-semibold text-slate-800 text-right">{selectedConcern}</span>
+            </div>
+            <div className="flex justify-between gap-3 border-t border-slate-200 pt-2 text-sm font-extrabold text-[#0B3B82]">
+              <span>Total Payable (Demo)</span>
+              <span>₹{assignedDoctor.videoFee}</span>
+            </div>
+          </div>
+
+          <div>
+            <p className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+              Select Demo Payment Method
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { id: 'upi', label: 'UPI', icon: Smartphone },
+                { id: 'card', label: 'Card', icon: CreditCard },
+                { id: 'netbanking', label: 'Net Banking', icon: Landmark },
+              ].map((method) => {
+                const Icon = method.icon;
+                const active = paymentMethod === method.id;
+                return (
+                  <button
+                    key={method.id}
+                    type="button"
+                    onClick={() => setPaymentMethod(method.id)}
+                    aria-pressed={active}
+                    className={`flex flex-col items-center justify-center gap-1.5 rounded-xl border p-3 text-xs font-bold transition ${
+                      active
+                        ? 'border-brand-green bg-emerald-50 text-brand-green-dark ring-2 ring-brand-green/20'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    <span>{method.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              disabled={isPaying}
+              onClick={() => setStep('select')}
+              className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-slate-200 px-4 py-3.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition disabled:opacity-50"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Back</span>
+            </button>
+            <button
+              type="button"
+              disabled={isPaying}
+              onClick={handleDemoPay}
+              className="flex-1 py-3.5 rounded-2xl bg-brand-green hover:bg-brand-green-dark text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2 disabled:opacity-70"
+            >
+              {isPaying ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Processing Demo Payment...</span>
+                </>
+              ) : (
+                <>
+                  <Lock className="w-4 h-4" />
+                  <span>Pay ₹{assignedDoctor.videoFee} (Demo)</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
       )}
 
@@ -173,6 +282,12 @@ export default function VideoConsultModal({ isOpen, onClose, preselectedDoctor =
           <div>
             <h3 className="text-xl font-bold text-brand-navy">Establishing Encrypted Connection...</h3>
             <p className="text-xs text-slate-500 mt-1">Connecting securely with {assignedDoctor.name} ({assignedDoctor.specialty})</p>
+            {demoPaymentRef && (
+              <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-[11px] font-bold text-[#15803D]">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                Demo Payment Verified ({demoPaymentRef})
+              </p>
+            )}
           </div>
 
           <div className="max-w-xs mx-auto bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs text-slate-600 flex items-center justify-center gap-2">

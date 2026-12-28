@@ -110,3 +110,11 @@ test('IntimacyAssessmentWidget matches each concern to the appropriate specialis
   assert.match(widget, /onStartVideoConsult\(matchedDoctor\)/);
   assert.doesNotMatch(widget, /onStartVideoConsult\(DOCTORS\[0\]\)/);
 });
+
+test('VideoConsultModal shows a clearly labelled demo payment step before connecting to video call', () => {
+  const modal = read('src/components/VideoConsultModal.jsx');
+  assert.match(modal, /setStep\('payment'\)/);
+  assert.match(modal, /DEMO PAYMENT MODE/);
+  assert.match(modal, /handleDemoPay/);
+  assert.match(modal, /Pay ₹\{assignedDoctor\.videoFee\} \(Demo\)/);
+});
