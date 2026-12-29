@@ -517,9 +517,6 @@ export default function MedicinesSection({ onOrderMedicine, storeOrders = [], on
                         {discount > 0 ? `${discount}% OFF` : 'Available'}
                       </span>
                       
-                      <span className="absolute right-4 top-4 rounded-full bg-white/90 border border-slate-200/80 px-2.5 py-1 text-[10px] font-bold text-slate-600 shadow-2xs">
-                        📦 Plain Box
-                      </span>
                     </button>
 
                     {/* Card Details */}
