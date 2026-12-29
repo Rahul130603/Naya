@@ -287,7 +287,7 @@ export default function FloatingAiChatButton() {
           aria-label="Open Naya AI quick chat"
           aria-expanded={false}
           title="Ask Naya AI"
-          className="group flex items-center gap-2.5 rounded-full border-2 border-emerald-300 bg-gradient-to-br from-emerald-500 to-teal-700 py-2 pl-2 pr-3.5 text-white shadow-[0_10px_28px_rgba(16,185,129,0.38)] transition-all duration-200 hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B3B82] active:scale-95 md:pr-4"
+          className="group grid h-14 w-14 place-items-center rounded-full border-2 border-emerald-300 bg-gradient-to-br from-emerald-500 to-teal-700 p-0 text-white shadow-[0_10px_28px_rgba(16,185,129,0.38)] transition-transform duration-200 hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B3B82] active:scale-95 sm:flex sm:h-auto sm:w-auto sm:gap-2.5 sm:py-2 sm:pl-2 sm:pr-3.5 md:pr-4"
         >
           <span className="relative grid h-10 w-10 place-items-center rounded-full bg-white/15">
             <img src="/naya-ai-icon.png" alt="" aria-hidden="true" className="h-8 w-8 object-contain brightness-0 invert" />
