@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../src/config/prisma', () => ({ prisma: {
   platformSetting: { create: vi.fn(), findUnique: vi.fn() },
-  patientActivity: { create: vi.fn(), findMany: vi.fn() },
+  patientActivity: { create: vi.fn(), findMany: vi.fn(), findFirst: vi.fn(), updateMany: vi.fn() },
   supportTicket: { create: vi.fn() },
   session: { findUnique: vi.fn() },
   $transaction: vi.fn(),
@@ -125,5 +125,72 @@ describe('Manual QA regressions', () => {
     vi.mocked(prisma.patientActivity.findMany).mockRejectedValue({ code: 'P2021' });
     const response = await request(app('DOCTOR')).get('/api/booking-requests').expect(503);
     expect(response.body.code).toBe('DATABASE_SCHEMA_UNAVAILABLE');
+  });
+});
+
+
+describe('Store order tracking', () => {
+  const row = { id: 'activity', reference: order.reference, type: 'STORE_ORDER', status: 'RECEIVED', createdAt: new Date(), detail: { userId: 'test-user', items: order.items, totalRupees: 449 } };
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(prisma.patientActivity.findMany).mockResolvedValue([]);
+    vi.mocked(prisma.patientActivity.findFirst).mockResolvedValue(row as never);
+    vi.mocked(prisma.patientActivity.updateMany).mockResolvedValue({ count: 1 });
+  });
+  it('protects order lists and admin writes', async () => {
+    await request(app()).get('/api/store-orders').expect(401);
+    await request(app('PATIENT')).get('/api/admin/store-orders').expect(403);
+    await request(app('PATIENT')).patch(`/api/admin/store-orders/${order.reference}`).send({ expectedStatus: 'RECEIVED', status: 'CONFIRMED' }).expect(403);
+    expect(prisma.patientActivity.updateMany).not.toHaveBeenCalled();
+  });
+  it('filters customer orders using the session identity', async () => {
+    await request(app('PATIENT')).get('/api/store-orders?userId=someone-else').expect(200);
+    expect(prisma.patientActivity.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { type: 'STORE_ORDER', detail: { path: ['userId'], equals: 'test-user' } } }));
+  });
+  it('saves confirmation with history and exposes the same status to customers', async () => {
+    const response = await request(app('ADMIN')).patch(`/api/admin/store-orders/${order.reference}`).send({ expectedStatus: 'RECEIVED', status: 'CONFIRMED' }).expect(200);
+    expect(response.body.order.status).toBe('Order confirmed');
+    const args = vi.mocked(prisma.patientActivity.updateMany).mock.calls[0][0];
+    expect(args.where).toMatchObject({ id: 'activity', status: 'RECEIVED' });
+    vi.mocked(prisma.patientActivity.findMany).mockResolvedValue([{ ...row, ...args.data }] as never);
+    const customer = await request(app('PATIENT')).get('/api/store-orders').expect(200);
+    expect(customer.body.orders[0].status).toBe('Order confirmed');
+    expect(customer.body.orders[0].history).toHaveLength(1);
+  });
+  it('rejects skipped and stale transitions', async () => {
+    await request(app('ADMIN')).patch(`/api/admin/store-orders/${order.reference}`).send({ expectedStatus: 'RECEIVED', status: 'DELIVERED' }).expect(422);
+    await request(app('ADMIN')).patch(`/api/admin/store-orders/${order.reference}`).send({ expectedStatus: 'PACKING', status: 'SHIPPED' }).expect(409);
+    expect(prisma.patientActivity.updateMany).not.toHaveBeenCalled();
+  });
+  it('requires courier details for shipping and records them', async () => {
+    vi.mocked(prisma.patientActivity.findFirst).mockResolvedValue({ ...row, status: 'PACKING' } as never);
+    await request(app('ADMIN')).patch(`/api/admin/store-orders/${order.reference}`).send({ expectedStatus: 'PACKING', status: 'SHIPPED' }).expect(422);
+    const result = await request(app('ADMIN')).patch(`/api/admin/store-orders/${order.reference}`).send({ expectedStatus: 'PACKING', status: 'SHIPPED', carrier: 'Test courier', trackingNumber: 'AWB123' }).expect(200);
+    expect(result.body.order).toMatchObject({ status: 'Shipped', carrier: 'Test courier', trackingNumber: 'AWB123' });
+  });
+  it('handles cancellation and requires proof before recording a completed refund', async () => {
+    await request(app('ADMIN')).patch(`/api/admin/store-orders/${order.reference}`).send({ expectedStatus: 'RECEIVED', status: 'CANCELLED' }).expect(422);
+    await request(app('ADMIN')).patch(`/api/admin/store-orders/${order.reference}`).send({ expectedStatus: 'RECEIVED', status: 'CANCELLED', note: 'Customer requested cancellation' }).expect(200);
+    vi.mocked(prisma.patientActivity.findFirst).mockResolvedValue({ ...row, status: 'CANCELLED' } as never);
+    await request(app('ADMIN')).patch(`/api/admin/store-orders/${order.reference}`).send({ expectedStatus: 'CANCELLED', status: 'REFUND_PENDING', note: 'Payment collected, refund approved' }).expect(200);
+    vi.mocked(prisma.patientActivity.findFirst).mockResolvedValue({ ...row, status: 'REFUND_PENDING' } as never);
+    await request(app('ADMIN')).patch(`/api/admin/store-orders/${order.reference}`).send({ expectedStatus: 'REFUND_PENDING', status: 'REFUNDED', note: 'Refund completed' }).expect(422);
+    await request(app('ADMIN')).patch(`/api/admin/store-orders/${order.reference}`).send({ expectedStatus: 'REFUND_PENDING', status: 'REFUNDED', note: 'Refund completed', refundReference: 'TEST-REFUND' }).expect(200);
+  });
+  it('completes the delivery lifecycle and prevents reopening a refunded order', async () => {
+    let current = row;
+    for (const status of ['CONFIRMED', 'PACKING', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED']) {
+      vi.mocked(prisma.patientActivity.findFirst).mockResolvedValue(current as never);
+      await request(app('ADMIN')).patch(`/api/admin/store-orders/${order.reference}`).send({ expectedStatus: current.status, status, carrier: 'Courier', trackingNumber: 'AWB123' }).expect(200);
+      const data = vi.mocked(prisma.patientActivity.updateMany).mock.calls.at(-1)![0].data;
+      current = { ...current, ...data } as typeof row;
+    }
+    expect((current.detail as any).history).toHaveLength(5);
+    vi.mocked(prisma.patientActivity.findFirst).mockResolvedValue({ ...row, status: 'REFUNDED' } as never);
+    await request(app('ADMIN')).patch(`/api/admin/store-orders/${order.reference}`).send({ expectedStatus: 'REFUNDED', status: 'CONFIRMED' }).expect(422);
+  });
+  it('rejects concurrent updates without overwriting history', async () => {
+    vi.mocked(prisma.patientActivity.updateMany).mockResolvedValue({ count: 0 });
+    await request(app('ADMIN')).patch(`/api/admin/store-orders/${order.reference}`).send({ expectedStatus: 'RECEIVED', status: 'CONFIRMED' }).expect(409);
   });
 });

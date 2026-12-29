@@ -18,6 +18,7 @@ export default function OrderTrackingModal({
   isOpen, 
   onClose, 
   orders = [], 
+  syncError = '',
   initialOrderId = null 
 }) {
   const [activeOrderId, setActiveOrderId] = useState(initialOrderId || (orders[0]?.id || null));
@@ -36,23 +37,8 @@ export default function OrderTrackingModal({
   };
 
   const getStepProgress = (status) => {
-    switch (status?.toLowerCase()) {
-      case 'delivered':
-        return 4;
-      case 'out for delivery':
-        return 3;
-      case 'in transit':
-      case 'dispatched':
-        return 3;
-      case 'packed':
-        return 2;
-      case 'received':
-        return 1;
-      case 'confirmed':
-        return 1;
-      default:
-        return 0;
-    }
+    const steps = ['order received', 'order confirmed', 'packing', 'shipped', 'out for delivery', 'delivered'];
+    return steps.indexOf(status?.toLowerCase()) + 1;
   };
 
   return (
@@ -63,6 +49,7 @@ export default function OrderTrackingModal({
       subtitle="100% confidential sexual wellness delivery • Zero brand names on exterior box"
       maxWidth="max-w-3xl"
     >
+      {syncError && <p role="alert" className="mb-3 text-sm text-red-700">{syncError}</p>}
       {!orders.length ? (
         <div className="py-12 text-center space-y-4">
           <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-emerald-50 text-[#16A34A] border border-emerald-100">
@@ -167,9 +154,10 @@ export default function OrderTrackingModal({
 
               <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
                 <h4 className="mb-5 text-sm font-bold text-[#0B3B82]">Order progress</h4>
+                {['Cancelled', 'Refund pending', 'Refunded'].includes(currentOrder.status) && <p className="mb-4 font-bold">{currentOrder.status}</p>}
                 <ol className="space-y-4">
-                  {['Order received', 'Packed', 'Dispatched', 'Delivered'].map((label, index) => {
-                    const completed = getStepProgress(currentOrder.status) > index;
+                  {['Order received', 'Order confirmed', 'Packing', 'Shipped', 'Out for delivery', 'Delivered'].map((label, index) => {
+                    const completed = getStepProgress(currentOrder.status) > index || (currentOrder.history || []).some(entry => entry.status.toLowerCase() === label.toLowerCase());
                     return (
                       <li key={label} className="flex items-center gap-3 text-sm">
                         <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${completed ? 'bg-emerald-100 text-[#15803D]' : 'bg-slate-100 text-slate-400'}`}>
@@ -181,6 +169,7 @@ export default function OrderTrackingModal({
                   })}
                 </ol>
               </div>
+              {!!currentOrder.history?.length && <div className="rounded-2xl border p-5"><h4 className="font-bold">Status updates</h4>{currentOrder.history.map((entry, i) => <p key={i} className="mt-3 text-sm">{entry.status} · {new Date(entry.at).toLocaleString()}{entry.note && ` — ${entry.note}`}</p>)}</div>}
               {/* Items in Package */}
               <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
                 <h4 className="text-sm font-bold text-[#0B3B82] mb-4 flex items-center justify-between">
@@ -194,7 +183,7 @@ export default function OrderTrackingModal({
                 </h4>
 
                 <div className="space-y-3 divide-y divide-slate-100">
-                  {(currentOrder.lines || []).map(({ product, quantity }, idx) => (
+                  {(currentOrder.lines || (currentOrder.items || []).map(item => ({ product: { title: item.title }, quantity: item.quantity }))).map(({ product, quantity }, idx) => (
                     <div key={product.id || idx} className="pt-3 first:pt-0 flex items-center gap-3">
                       <div className="h-14 w-14 shrink-0 rounded-xl bg-slate-50 flex items-center justify-center p-1.5 border border-slate-100 overflow-hidden">
                         {product.image ? (
@@ -215,7 +204,7 @@ export default function OrderTrackingModal({
 
                       <div className="text-right">
                         <span className="text-xs font-bold text-[#0B3B82]">
-                          {money(product.price * quantity)}
+                          {Number.isFinite(product.price) ? money(product.price * quantity) : ''}
                         </span>
                       </div>
                     </div>
@@ -239,7 +228,7 @@ export default function OrderTrackingModal({
                     </span>
                   </div>
                   <div className="flex justify-between border-t border-slate-200 pt-3 text-sm font-extrabold text-[#0B3B82]">
-                    <span>Total Paid</span>
+                    <span>Order total</span>
                     <span>{money(currentOrder.total)}</span>
                   </div>
                 </div>

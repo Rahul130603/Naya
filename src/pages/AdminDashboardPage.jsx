@@ -1,3 +1,4 @@
+import AdminStoreOrders from '../components/AdminStoreOrders';
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -339,39 +340,7 @@ export default function AdminDashboardPage({ user, onLogout }) {
     });
   });
 
-  // Plain-Box Logistics Orders
-  const [logisticsOrders, setLogisticsOrders] = useState([
-    {
-      awb: 'BLUEDART-NY-98214X',
-      recipientCode: 'PT-9410 (Chennai Central)',
-      item: 'Tadalafil Daily Care 5mg (30 Tablets)',
-      packaging: '100% Unbranded Plain Brown Corrugated Box',
-      compliance: 'AUDITED & SECURE',
-      courier: 'Blue Dart Express',
-      time: '18 mins ago',
-      status: 'In Transit'
-    },
-    {
-      awb: 'BLUEDART-NY-98215Y',
-      recipientCode: 'PT-8812 (Coimbatore North)',
-      item: 'Pure Himalayan Shilajit Gold Resin',
-      packaging: '100% Unbranded Plain Brown Corrugated Box',
-      compliance: 'AUDITED & SECURE',
-      courier: 'Blue Dart Express',
-      time: '34 mins ago',
-      status: 'Out for Delivery'
-    },
-    {
-      awb: 'BLUEDART-NY-98216Z',
-      recipientCode: 'PT-9104 (Madurai East)',
-      item: 'Nayacura Pro-Delay Care Spray',
-      packaging: '100% Unbranded Plain Brown Corrugated Box',
-      compliance: 'AUDITED & SECURE',
-      courier: 'Blue Dart Express',
-      time: '1 hour ago',
-      status: 'Delivered'
-    }
-  ]);
+
 
   // Security audit trail events
   const [auditEvents] = useState([
@@ -928,7 +897,7 @@ export default function AdminDashboardPage({ user, onLogout }) {
                       className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#16A34A] bg-emerald-50 px-5 py-2 text-sm font-bold text-[#128D28] hover:bg-emerald-100 transition"
                     >
                       <Package className="h-4 w-4" />
-                      Fulfillment Center ({logisticsOrders.length})
+                      Fulfillment Center
                     </button>
 
                     <button
@@ -1363,52 +1332,7 @@ export default function AdminDashboardPage({ user, onLogout }) {
           )}
 
           {/* ==================== C. PLAIN-BOX LOGISTICS ==================== */}
-          {activeSection === 'logistics' && (
-            <div className="space-y-5 animate-fade-in">
-              <div className="p-5 rounded-2xl bg-white border border-[#DCE7F6] shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <h3 className="text-lg font-extrabold text-[#0B3B82]">Plain-Box Logistics & Courier Dispatch</h3>
-                  <p className="text-xs text-slate-500 mt-1">Discreet fulfillment ledger powered by Blue Dart API with 100% anonymous packaging.</p>
-                </div>
-                <span className="px-3 py-1 rounded-full bg-emerald-50 text-[#16A34A] text-xs font-extrabold border border-emerald-200">
-                  Blue Dart API: Connected
-                </span>
-              </div>
-
-              {/* Courier Dispatch Table */}
-              <div className="rounded-2xl bg-white border border-[#DCE7F6] shadow-sm overflow-hidden">
-                <div className="p-4 bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600 grid grid-cols-12 gap-2">
-                  <span className="col-span-3">AWB & Tracking</span>
-                  <span className="col-span-3">Recipient Anonymity Code</span>
-                  <span className="col-span-3">Product Item</span>
-                  <span className="col-span-3 text-right">Packaging Audit</span>
-                </div>
-
-                <div className="divide-y divide-slate-100">
-                  {logisticsOrders.map((order, idx) => (
-                    <div key={idx} className="p-4 text-xs grid grid-cols-12 gap-2 items-center hover:bg-slate-50/60 transition">
-                      <div className="col-span-3">
-                        <p className="font-extrabold text-[#0B3B82]">{order.awb}</p>
-                        <p className="text-[11px] text-slate-500">{order.courier} • {order.time}</p>
-                      </div>
-                      <div className="col-span-3">
-                        <p className="font-bold text-slate-800">{order.recipientCode}</p>
-                      </div>
-                      <div className="col-span-3">
-                        <p className="font-medium text-slate-700">{order.item}</p>
-                      </div>
-                      <div className="col-span-3 text-right space-y-1">
-                        <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-[#16A34A] border border-emerald-200">
-                          {order.compliance}
-                        </span>
-                        <p className="text-[10px] text-slate-400">100% Plain Brown Box</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
+          {activeSection === 'logistics' && <AdminStoreOrders />}
 
           {/* ==================== D. TELEHEALTH TRAFFIC ==================== */}
           {activeSection === 'telehealth' && (
@@ -1499,33 +1423,7 @@ export default function AdminDashboardPage({ user, onLogout }) {
           )}
 
           {/* ==================== F. STORE ORDERS LEDGER ==================== */}
-          {activeSection === 'orders' && (
-            <div className="space-y-5 animate-fade-in">
-              <div className="p-5 rounded-2xl bg-white border border-[#DCE7F6] shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <h3 className="text-lg font-extrabold text-[#0B3B82]">Wellness Store Orders Ledger</h3>
-                  <p className="text-xs text-slate-500 mt-1">Daily intimate wellness and prescription order shipments with privacy packaging check.</p>
-                </div>
-                <span className="px-3 py-1 rounded-full bg-blue-50 text-[#0B3B82] text-xs font-extrabold border border-blue-200">
-                  18 Orders Dispatched
-                </span>
-              </div>
-
-              <div className="space-y-3">
-                {logisticsOrders.map((ord, i) => (
-                  <div key={i} className="p-4 rounded-2xl bg-white border border-[#DCE7F6] shadow-xs flex items-center justify-between">
-                    <div>
-                      <p className="font-extrabold text-slate-800">{ord.item}</p>
-                      <p className="text-xs text-slate-500">AWB: {ord.awb} • Customer: {ord.recipientCode}</p>
-                    </div>
-                    <span className="px-3 py-1 rounded-full bg-emerald-50 text-[#16A34A] text-xs font-bold border border-emerald-200">
-                      Dispatched
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+          {activeSection === 'orders' && <AdminStoreOrders />}
 
           {activeSection === 'activity' && (
             <div className="space-y-5 animate-fade-in">

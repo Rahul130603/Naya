@@ -8,6 +8,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { prisma } from '../config/prisma';
 import { requireAuth } from '../middleware/auth';
 import { sendStoreOrderConfirmation } from '../services/mailer';
+import { storeOrdersRouter } from './storeOrders';
 import { logger } from '../utils/logger';
 import { ConflictError } from '../utils/errors';
 
@@ -16,6 +17,7 @@ import { ConflictError } from '../utils/errors';
  * video/audio consult request reaches the admin operations console.
  */
 export const publicActivityRouter = Router();
+publicActivityRouter.use(storeOrdersRouter);
 
 function reference(prefix: string) {
   return `${prefix}-${Math.floor(100000 + Math.random() * 900000)}`;
@@ -62,7 +64,7 @@ publicActivityRouter.post(
           patientName: input.fullName, phone: normalizePhone(input.phone) ?? input.phone,
           email: input.email ?? null,
           summary: `${input.items.length} items · ₹${input.totalRupees} · ${input.paymentMode === 'COD' ? 'Payment on delivery' : 'Payment pending verification'}`,
-          detail: { userId: req.user!.id, items: input.items, totalRupees: input.totalRupees,
+          detail: { userId: req.user!.id, history: [{ status: 'Order received', at: receipt.createdAt, note: '' }], items: input.items, totalRupees: input.totalRupees,
             city: input.city ?? null, postcode: input.postcode ?? null,
             address: input.address ?? null, paymentMode: input.paymentMode },
         } });

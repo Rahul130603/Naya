@@ -204,7 +204,7 @@ export default function MedicinesSection({ onOpenLogin, onOrderMedicine, storeOr
         postcode: snapshot.postcode, paymentMode: 'COD',
       } });
       if (!receipt?.reference) throw new Error('Your order could not be confirmed. Please try again.');
-      const savedOrder = { ...snapshot, id: receipt.reference, status: receipt.status || 'Received',
+      const savedOrder = { ...snapshot, id: receipt.reference, status: receipt.status === 'Received' ? 'Order received' : receipt.status || 'Order received',
         emailStatus: receipt.emailStatus, createdAt: receipt.createdAt, trackingNumber: null, carrier: null, estimatedDelivery: null };
       setOrder(savedOrder);
       setCart([]);

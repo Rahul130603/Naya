@@ -94,31 +94,31 @@ function WebsiteApp() {
 
   // Wellness Store Orders State
   // Store orders start empty and persist per account.
-  const [storeOrders, setStoreOrders] = useState(() => {
-    try {
-      const saved = localStorage.getItem('nayacura_store_orders');
-      if (saved) return JSON.parse(saved);
-    } catch {}
-    return [];
-  });
-
+  const [storeOrders, setStoreOrders] = useState([]);
+  const [orderSyncError, setOrderSyncError] = useState('');
   const [isTrackingModalOpen, setIsTrackingModalOpen] = useState(false);
   const [trackingOrderId, setTrackingOrderId] = useState(null);
-
+  useEffect(() => {
+    let active = true;
+    setStoreOrders([]);
+    setOrderSyncError('');
+    if (!user?.id) return;
+    async function refreshOrders() {
+      try {
+        const result = await api('/store-orders');
+        if (active) { setStoreOrders(result.orders || []); setOrderSyncError(''); }
+      } catch { if (active) setOrderSyncError('Could not refresh order status. Please try again.'); }
+    }
+    refreshOrders();
+    const timer = setInterval(refreshOrders, 10000);
+    window.addEventListener('focus', refreshOrders);
+    return () => { active = false; clearInterval(timer); window.removeEventListener('focus', refreshOrders); };
+  }, [user?.id]);
   const handleOpenTracking = (orderId = null) => {
     setTrackingOrderId(orderId);
     setIsTrackingModalOpen(true);
   };
-
-  const handleOrderMedicine = (newOrder) => {
-    setStoreOrders(prev => {
-      const updated = [newOrder, ...prev];
-      try {
-        localStorage.setItem('nayacura_store_orders', JSON.stringify(updated));
-      } catch {}
-      return updated;
-    });
-  };
+  const handleOrderMedicine = newOrder => setStoreOrders(previous => [newOrder, ...previous.filter(item => item.id !== newOrder.id)]);
 
   // Modal Triggers
   const [bookingModalDoctor, setBookingModalDoctor] = useState(null);
@@ -485,6 +485,7 @@ function WebsiteApp() {
         isOpen={isTrackingModalOpen}
         onClose={() => setIsTrackingModalOpen(false)}
         orders={storeOrders}
+        syncError={orderSyncError}
         initialOrderId={trackingOrderId}
       />
 

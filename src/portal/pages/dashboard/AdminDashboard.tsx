@@ -1,3 +1,4 @@
+import AdminStoreOrders from '../../../components/AdminStoreOrders';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -715,6 +716,8 @@ export default function AdminDashboard() {
             </div>
           </TableShell>
         ) : section === 'activity' ? (
+          <>
+          <AdminStoreOrders />
           <TableShell
             title="Patient activity"
             description="Bookings, store orders and consult requests raised from the website"
@@ -751,6 +754,7 @@ export default function AdminDashboard() {
               <p className="px-5 py-6 font-body text-[10px] text-mauve">No patient activity yet.</p>
             )}
           </TableShell>
+          </>
         ) : section === 'payments' ? (
           <div className="space-y-3">
             <div className="rounded-2xl border border-lavender/15 bg-lavender/[0.04] px-5 py-4">
