@@ -25,6 +25,7 @@ import { getStoreCategories, listStoreProducts, subscribeStoreCatalog } from '..
 import { CART_KEY, MAX_QUANTITY, cartTotals, normalizeCart } from '../lib/storeCart';
 import ProductArtwork from './store/ProductArtwork';
 import Modal from './ui/Modal';
+import RollingPrice from './ui/RollingPrice';
 import OrderTrackingModal from './OrderTrackingModal';
 import { api } from '../portal/lib/api';
 
@@ -66,7 +67,7 @@ function OrderSummary({ totals }) {
     <div className="space-y-3 text-sm">
       <div className="flex justify-between gap-3">
         <span className="text-slate-500 font-medium">Subtotal ({totals.count} items)</span>
-        <span className="font-bold text-slate-800">{money(totals.subtotal)}</span>
+        <span className="font-bold text-slate-800"><RollingPrice amount={totals.subtotal} /></span>
       </div>
       <div className="flex justify-between gap-3">
         <span className="text-slate-500 font-medium">Delivery</span>
@@ -76,7 +77,7 @@ function OrderSummary({ totals }) {
       </div>
       <div className="flex justify-between gap-3 border-t border-slate-200 pt-4 text-lg font-extrabold text-[#0B3B82]">
         <span>Total</span>
-        <span>{money(totals.total)}</span>
+        <span><RollingPrice amount={totals.total} /></span>
       </div>
       <p className="rounded-xl bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-[#15803D] border border-emerald-100">
         You save {money(totals.savings)} on listed product prices with 100% plain box delivery.
@@ -689,7 +690,7 @@ export default function MedicinesSection({ onOrderMedicine, storeOrders = [], on
             <span className="inline-flex items-center gap-2">
               <ShoppingBag className="h-4 w-4 text-[#16A34A]" /> View bag ({totals.count})
             </span>
-            <span>{money(totals.total)} <span aria-hidden="true">→</span></span>
+            <span><RollingPrice amount={totals.total} /> <span aria-hidden="true">→</span></span>
           </button>
         </div>
       )}
@@ -963,7 +964,7 @@ export default function MedicinesSection({ onOrderMedicine, storeOrders = [], on
                     
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <Quantity product={product} quantity={quantity} onChange={changeQuantity} />
-                      <span className="text-sm font-bold text-[#0B3B82]">{money(product.price * quantity)}</span>
+                      <span className="text-sm font-bold text-[#0B3B82]"><RollingPrice amount={product.price * quantity} /></span>
                     </div>
                   </div>
                 </div>
