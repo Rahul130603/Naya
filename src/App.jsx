@@ -251,6 +251,7 @@ function WebsiteApp() {
             path="/wellness-store" 
             element={
               <WellnessStorePage 
+                onOpenLogin={() => setIsAuthModalOpen(true)}
                 onOrderMedicine={handleOrderMedicine}
                 storeOrders={storeOrders}
                 onOpenTracking={handleOpenTracking}

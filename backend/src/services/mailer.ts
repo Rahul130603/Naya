@@ -690,3 +690,25 @@ export async function sendPreCallReminderEmail(input: {
     html,
   );
 }
+
+
+export async function sendStoreOrderConfirmation(input: {
+  email: string; reference: string; fullName: string;
+  items: Array<{ title: string; quantity: number }>;
+  totalRupees: number; address?: string; city?: string; postcode?: string; paymentMode: string;
+}) {
+  const details = [
+    { label: 'Order reference', value: input.reference },
+    { label: 'Items', value: input.items.map(item => `${item.title}  x  ${item.quantity}`).join(', ') },
+    { label: 'Total', value: `INR ${input.totalRupees.toLocaleString('en-IN')}` },
+    { label: 'Payment', value: input.paymentMode === 'COD' ? 'Pay on delivery' : 'Pending verification' },
+    { label: 'Delivery address', value: [input.address, input.city, input.postcode].filter(Boolean).join(', ') },
+  ];
+  return send(input.email, `Nayacura order received - ${input.reference}`,
+    `Hello ${input.fullName},\nYour order has been received.\n\n${details.map(row => `${row.label}: ${row.value}`).join('\n')}\n\nDispatch and delivery details are pending.`,
+    'store_order_confirmation', renderBrandEmailCard({
+      badge: 'ORDER RECEIVED', titlePrefix: 'Order ', titleAccent: 'Received',
+      greeting: `Hello ${input.fullName},`, intro: 'Thank you. Your order has been received.',
+      details, note: 'Dispatch and delivery details are pending.',
+    }));
+}

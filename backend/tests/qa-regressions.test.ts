@@ -14,6 +14,7 @@ vi.mock('../src/utils/audit', () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock('../src/services/mailer', () => ({
   sendSupportAcknowledgement: vi.fn(async () => ({ delivered: false })),
   sendBookingConfirmation: vi.fn(),
+  sendStoreOrderConfirmation: vi.fn(async () => ({ delivered: true })),
 }));
 vi.mock('../src/services/callReminders', () => ({ notifyDoctorOfNewBooking: vi.fn() }));
 vi.mock('../src/services/messaging', () => ({
@@ -21,6 +22,7 @@ vi.mock('../src/services/messaging', () => ({
   buildBookingSms: vi.fn(), buildBookingWhatsApp: vi.fn(), formatWhen: vi.fn(), sendBookingNotifications: vi.fn(),
 }));
 
+import { sendStoreOrderConfirmation } from '../src/services/mailer';
 import { prisma } from '../src/config/prisma';
 import { publicActivityRouter } from '../src/routes/publicActivity';
 import { supportRouter } from '../src/routes/support';
@@ -51,27 +53,44 @@ describe('Manual QA regressions', () => {
     vi.mocked(prisma.patientActivity.findMany).mockResolvedValue([]);
   });
 
+  it('requires login before saving orders', async () => {
+    await request(app()).post('/api/store-orders').send(order).expect(401);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('emails the session account instead of the supplied address', async () => {
+    await request(app('PATIENT')).post('/api/store-orders').send({ ...order, email: 'other@example.test' }).expect(201);
+    expect(sendStoreOrderConfirmation).toHaveBeenCalledWith(expect.objectContaining({ email: 'scope@example.test', reference: order.reference, items: order.items }));
+  });
+
+  it('keeps a saved order successful when email delivery fails', async () => {
+    vi.mocked(sendStoreOrderConfirmation).mockRejectedValueOnce(new Error('SMTP unavailable'));
+    const result = await request(app('PATIENT')).post('/api/store-orders').send(order).expect(201);
+    expect(result.body.emailStatus).toBe('failed');
+  });
+
   it('does not acknowledge an order if persistence fails', async () => {
     vi.mocked(prisma.patientActivity.create).mockRejectedValue(new Error('Database unavailable'));
-    await request(app()).post('/api/store-orders').send(order).expect(500);
+    await request(app('PATIENT')).post('/api/store-orders').send(order).expect(500);
   });
 
   it('acknowledges a durable order without inventing shipment details', async () => {
-    const result = await request(app()).post('/api/store-orders').send(order).expect(201);
+    const result = await request(app('PATIENT')).post('/api/store-orders').send(order).expect(201);
     expect(prisma.patientActivity.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: 'RECEIVED', type: 'STORE_ORDER' }) }));
     expect(result.body).toMatchObject({ reference: order.reference, status: 'Received' });
     expect(result.body.trackingNumber).toBeUndefined();
   });
 
   it('returns the same receipt on a retry without creating a second activity', async () => {
-    const first = await request(app()).post('/api/store-orders').send(order).expect(201);
+    const first = await request(app('PATIENT')).post('/api/store-orders').send(order).expect(201);
     const saved = vi.mocked(prisma.platformSetting.create).mock.calls[0][0].data;
     vi.mocked(prisma.platformSetting.create).mockRejectedValue({ code: 'P2002' });
     vi.mocked(prisma.platformSetting.findUnique).mockResolvedValue(saved as never);
-    const second = await request(app()).post('/api/store-orders').send(order).expect(201);
-    expect(second.body).toEqual(first.body);
+    const second = await request(app('PATIENT')).post('/api/store-orders').send(order).expect(201);
+    expect(second.body.reference).toEqual(first.body.reference);
+    expect(sendStoreOrderConfirmation).toHaveBeenCalledTimes(1);
     expect(prisma.patientActivity.create).toHaveBeenCalledTimes(1);
-    await request(app()).post('/api/store-orders').send({ ...order, totalRupees: 999 }).expect(409);
+    await request(app('PATIENT')).post('/api/store-orders').send({ ...order, totalRupees: 999 }).expect(409);
   });
 
   it('rejects invalid contact details before creating a ticket', async () => {

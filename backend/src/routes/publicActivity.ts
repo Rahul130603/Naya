@@ -6,6 +6,9 @@ import { recordActivity } from '../services/activity';
 import { normalizePhone } from '../services/messaging';
 import { createHash, randomUUID } from 'node:crypto';
 import { prisma } from '../config/prisma';
+import { requireAuth } from '../middleware/auth';
+import { sendStoreOrderConfirmation } from '../services/mailer';
+import { logger } from '../utils/logger';
 import { ConflictError } from '../utils/errors';
 
 /**
@@ -41,14 +44,16 @@ const storeOrderSchema = z.object({
 
 publicActivityRouter.post(
   '/store-orders',
+  requireAuth,
   formLimiter,
   validate(storeOrderSchema),
   asyncHandler(async (req, res) => {
-    const input = req.body as z.infer<typeof storeOrderSchema>;
+    const input = { ...(req.body as z.infer<typeof storeOrderSchema>), email: req.user!.email };
     const ref = input.reference || `NC-ORD-${randomUUID()}`;
     const key = `store-order-receipt:${ref}`;
-    const fingerprint = createHash('sha256').update(JSON.stringify(input)).digest('hex');
+    const fingerprint = createHash('sha256').update(JSON.stringify({ ...input, userId: req.user!.id })).digest('hex');
     let receipt = { reference: ref, status: 'Received', createdAt: new Date().toISOString(), fingerprint };
+    let newOrder = false;
     try {
       await prisma.$transaction(async tx => {
         await tx.platformSetting.create({ data: { key, value: JSON.stringify(receipt) } });
@@ -57,11 +62,12 @@ publicActivityRouter.post(
           patientName: input.fullName, phone: normalizePhone(input.phone) ?? input.phone,
           email: input.email ?? null,
           summary: `${input.items.length} items · ₹${input.totalRupees} · ${input.paymentMode === 'COD' ? 'Payment on delivery' : 'Payment pending verification'}`,
-          detail: { items: input.items, totalRupees: input.totalRupees,
+          detail: { userId: req.user!.id, items: input.items, totalRupees: input.totalRupees,
             city: input.city ?? null, postcode: input.postcode ?? null,
             address: input.address ?? null, paymentMode: input.paymentMode },
         } });
       });
+      newOrder = true;
     } catch (error) {
       if ((error as { code?: string }).code !== 'P2002') throw error;
       const existing = await prisma.platformSetting.findUnique({ where: { key } });
@@ -70,7 +76,17 @@ publicActivityRouter.post(
       if (saved.fingerprint !== fingerprint) throw new ConflictError('This order reference has already been used. Reopen your bag to start a new order.');
       receipt = saved;
     }
-    res.status(201).json({ reference: receipt.reference, status: receipt.status, createdAt: receipt.createdAt, message: 'Order received. Fulfilment and delivery details are pending.' });
+    let emailStatus = 'previously_processed';
+    if (newOrder) {
+      try {
+        const result = await sendStoreOrderConfirmation({ ...input, reference: receipt.reference });
+        emailStatus = result.delivered ? 'sent' : 'failed';
+      } catch {
+        emailStatus = 'failed';
+        logger.warn('store_order.email_failed', { reference: receipt.reference });
+      }
+    }
+    res.status(201).json({ emailStatus, reference: receipt.reference, status: receipt.status, createdAt: receipt.createdAt, message: 'Order received. Fulfilment and delivery details are pending.' });
   }),
 );
 

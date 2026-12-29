@@ -86,7 +86,7 @@ function OrderSummary({ totals }) {
   );
 }
 
-export default function MedicinesSection({ onOrderMedicine, storeOrders = [], onOpenTracking, user }) {
+export default function MedicinesSection({ onOpenLogin, onOrderMedicine, storeOrders = [], onOpenTracking, user }) {
   const [products, setProducts] = useState(() => listStoreProducts());
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('All products');
@@ -184,6 +184,7 @@ export default function MedicinesSection({ onOrderMedicine, storeOrders = [], on
   const placeOrder = async event => {
     event.preventDefault();
     if (!totals.count || order || submittingRef.current) return;
+    if (!user) { onOpenLogin?.(); return; }
     const form = new FormData(event.currentTarget);
     submittingRef.current = true;
     setOrderSubmitting(true);
@@ -204,7 +205,7 @@ export default function MedicinesSection({ onOrderMedicine, storeOrders = [], on
       } });
       if (!receipt?.reference) throw new Error('Your order could not be confirmed. Please try again.');
       const savedOrder = { ...snapshot, id: receipt.reference, status: receipt.status || 'Received',
-        createdAt: receipt.createdAt, trackingNumber: null, carrier: null, estimatedDelivery: null };
+        emailStatus: receipt.emailStatus, createdAt: receipt.createdAt, trackingNumber: null, carrier: null, estimatedDelivery: null };
       setOrder(savedOrder);
       setCart([]);
       setCartStep('success');
@@ -819,6 +820,7 @@ export default function MedicinesSection({ onOrderMedicine, storeOrders = [], on
               </div>
               <div>
                 <h3 className="text-xl font-bold text-[#0B3B82]">Order received, {order.name}!</h3>
+                <p className="text-sm text-slate-600">{order.emailStatus === 'sent' ? 'Order details have been emailed to your account.' : 'Your order is saved. If the confirmation email has not arrived, keep your order reference and contact support.'}</p>
                 <p className="text-xs text-slate-500">
                   Order ID: <strong className="text-slate-800">{order.id}</strong> • 100% Plain Box Delivery
                 </p>
@@ -891,6 +893,7 @@ export default function MedicinesSection({ onOrderMedicine, storeOrders = [], on
                 ← Back to your bag
               </button>
               
+              <p className="text-sm text-slate-600">{user ? `Order details will be emailed to ${user.email}.` : 'Sign in to your account before placing your order.'}</p>
               <label className="block text-xs font-bold text-slate-700">
                 Full name
                 <input name="name" required minLength={2} maxLength={100} autoComplete="name" className={inputStyle} />
@@ -926,8 +929,8 @@ export default function MedicinesSection({ onOrderMedicine, storeOrders = [], on
                 Secure checkout. Pay on delivery or online; dispensed in plain, unbranded packaging.
               </p>
               {checkoutError && <p role="alert" className="mb-3 text-sm font-semibold text-red-700">{checkoutError}</p>}
-              <button type="submit" disabled={orderSubmitting} className={`${primaryGreen} w-full`}>
-                {orderSubmitting ? 'Saving order…' : 'Place order'} <ArrowRight className="h-4 w-4" />
+              <button type={user ? "submit" : "button"} onClick={!user ? () => onOpenLogin?.() : undefined} disabled={orderSubmitting} className={`${primaryGreen} w-full`}>
+                {orderSubmitting ? 'Saving order…' : user ? 'Place order' : 'Sign in to place order'} <ArrowRight className="h-4 w-4" />
               </button>
             </div>
           </form>
