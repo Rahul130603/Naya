@@ -115,8 +115,11 @@ export default function FloatingAiChatButton() {
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
+  const [mobileViewport, setMobileViewport] = useState(null);
 
   const scrollRef = useRef(null);
+  const panelRef = useRef(null);
+  const launcherRef = useRef(null);
   const inputRef = useRef(null);
   const abortRef = useRef(null);
 
@@ -126,22 +129,47 @@ export default function FloatingAiChatButton() {
       if (event.key === 'Escape') setIsOpen(false);
     };
     window.addEventListener('keydown', onKeyDown);
-    const focusTimer = window.setTimeout(() => inputRef.current?.focus(), 60);
+    // Focus the panel for keyboard navigation without opening a phone keyboard.
+    panelRef.current?.focus({ preventScroll: true });
+    const viewport = window.visualViewport;
+    const updateViewport = () => {
+      if (!window.matchMedia('(max-width: 767px), (pointer: coarse)').matches) {
+        setMobileViewport(null);
+        return;
+      }
+      const visibleHeight = viewport?.height ?? window.innerHeight;
+      const height = Math.min(600, visibleHeight - 24);
+      setMobileViewport({ height, top: (viewport?.offsetTop ?? 0) + visibleHeight - height - 12, bottom: 'auto' });
+    };
+    updateViewport();
+    viewport?.addEventListener('resize', updateViewport);
+    viewport?.addEventListener('scroll', updateViewport);
+    window.addEventListener('resize', updateViewport);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
-      window.clearTimeout(focusTimer);
+      viewport?.removeEventListener('resize', updateViewport);
+      viewport?.removeEventListener('scroll', updateViewport);
+      window.removeEventListener('resize', updateViewport);
+      launcherRef.current?.focus({ preventScroll: true });
     };
   }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen || !scrollRef.current) return;
     scrollRef.current.scrollTo({
-      top: scrollRef.current.scrollHeight,
+      top: messages.length ? scrollRef.current.scrollHeight : 0,
       behavior: 'smooth',
     });
   }, [isOpen, messages, sending]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
+
+  useEffect(() => {
+    const field = inputRef.current;
+    if (!field) return;
+    field.style.height = 'auto';
+    field.style.height = `${Math.min(field.scrollHeight, 120)}px`;
+  }, [input, isOpen, language]);
 
   if (location.pathname.startsWith('/ai')) {
     return null;
@@ -166,7 +194,7 @@ export default function FloatingAiChatButton() {
     setMessages([]);
     setConversationId(null);
     setInput('');
-    inputRef.current?.focus();
+    panelRef.current?.focus({ preventScroll: true });
   };
 
   const copyReply = (id, text) => {
@@ -253,6 +281,7 @@ export default function FloatingAiChatButton() {
         className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-4 z-[60] md:bottom-6 md:right-6 print:hidden"
       >
         <button
+          ref={launcherRef}
           type="button"
           onClick={() => setIsOpen(true)}
           aria-label="Open Naya AI quick chat"
@@ -274,13 +303,16 @@ export default function FloatingAiChatButton() {
 
   return (
     <aside
+      ref={panelRef}
+      tabIndex={-1}
       role="dialog"
       aria-label="Naya AI Quick Chat"
       aria-modal="false"
-      className="fixed inset-x-3 bottom-4 z-[60] flex h-[min(78vh,600px)] flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl shadow-slate-900/25 md:inset-x-auto md:bottom-6 md:right-6 md:h-[min(620px,calc(100vh-5.5rem))] md:w-[410px] print:hidden"
+      style={mobileViewport ?? undefined}
+      className="fixed inset-x-3 bottom-4 z-[60] flex h-[min(78dvh,600px)] flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl shadow-slate-900/25 md:inset-x-auto md:bottom-6 md:right-6 md:h-[min(620px,calc(100dvh-5.5rem))] md:w-[410px] print:hidden"
     >
       {/* Header */}
-      <div className="flex items-center justify-between gap-2 bg-gradient-to-r from-[#0B3B82] to-[#0E4CA8] px-4 py-3 text-white">
+      <div className="flex shrink-0 items-center justify-between gap-2 bg-gradient-to-r from-[#0B3B82] to-[#0E4CA8] px-4 py-3 text-white">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-emerald-300/40 bg-emerald-500/20 text-emerald-300">
             <img src="/naya-ai-icon.png" alt="" aria-hidden="true" className="h-7 w-7 object-contain brightness-0 invert" />
@@ -328,7 +360,7 @@ export default function FloatingAiChatButton() {
       </div>
 
       {/* Language + Specialists Strip */}
-      <div className="flex items-center justify-between gap-2 border-b border-slate-100 bg-slate-50 px-3.5 py-2">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50 px-3.5 py-2">
         <div className="inline-flex rounded-xl bg-slate-200/70 p-0.5" role="group" aria-label="Chat language">
           {LANGUAGE_OPTIONS.map((opt) => (
             <button
@@ -370,7 +402,7 @@ export default function FloatingAiChatButton() {
       </div>
 
       {/* Messages Area */}
-      <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto bg-slate-50/70 px-3.5 py-3.5">
+      <div ref={scrollRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-slate-50/70 px-3.5 py-3.5">
         {messages.length === 0 ? (
           <div className="space-y-3">
             <div className="rounded-2xl border border-emerald-200/80 bg-white p-3.5 shadow-2xs">
@@ -470,29 +502,30 @@ export default function FloatingAiChatButton() {
           event.preventDefault();
           void handleSend();
         }}
-        className="border-t border-slate-200 bg-white p-3"
+        className="shrink-0 border-t border-slate-200 bg-white p-3"
       >
-        <div className="flex items-end gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 focus-within:border-[#16A34A] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#16A34A]/15">
+        <div className="flex items-end gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-2 focus-within:border-[#16A34A] focus-within:ring-2 focus-within:ring-[#16A34A]/15">
           <textarea
             ref={inputRef}
-            rows={1}
+            rows={language === 'ta' ? 2 : 1}
             maxLength={2000}
+            aria-label="Your message to Naya"
             value={input}
             onChange={(event) => setInput(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === 'Enter' && !event.shiftKey) {
+              if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
                 event.preventDefault();
                 void handleSend();
               }
             }}
             placeholder={
               language === 'ta'
-                ? 'உங்கள் சந்தேகத்தை கேளுங்கள்...'
+                ? 'நயாவிடம் கேளுங்கள்...'
                 : language === 'tanglish'
                   ? 'Unga doubt-a type pannunga...'
                   : 'Ask Naya privately...'
             }
-            className="max-h-24 flex-1 resize-none bg-transparent py-1 text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none"
+            className="min-h-11 max-h-[120px] min-w-0 flex-1 resize-none border-0 bg-transparent py-2 font-sans text-base leading-6 text-slate-800 placeholder:text-slate-500 focus-visible:outline-none"
           />
           {sending ? (
             <button
@@ -500,7 +533,7 @@ export default function FloatingAiChatButton() {
               onClick={() => abortRef.current?.abort()}
               aria-label="Stop generating"
               title="Stop generating"
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-rose-500 text-white transition hover:bg-rose-600"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-rose-500 text-white transition hover:bg-rose-600"
             >
               <CircleStop className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -510,13 +543,13 @@ export default function FloatingAiChatButton() {
               disabled={!input.trim()}
               aria-label="Send message"
               title="Send"
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[#16A34A] text-white transition hover:bg-[#15803D] disabled:cursor-not-allowed disabled:opacity-40"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#16A34A] text-white transition hover:bg-[#15803D] disabled:cursor-not-allowed disabled:opacity-40"
             >
               <ArrowUp className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
         </div>
-        <div className="mt-1.5 flex items-center justify-between px-1 text-[10px] text-slate-400">
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 text-[11px] leading-5 text-slate-500">
           <span>Not medical advice • Emergency: 112</span>
           <button
             type="button"

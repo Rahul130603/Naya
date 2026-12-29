@@ -215,6 +215,7 @@ export default function AI() {
 
   // Refs
   const scrollRef = useRef<HTMLDivElement>(null);
+  const workspaceRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const recognitionRef = useRef<any>(null);
@@ -242,13 +243,20 @@ export default function AI() {
 
   useEffect(() => {
     if (scrollRef.current) {
-      scrollRef.current.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
+      scrollRef.current.scrollTo({ top: messages.length ? scrollRef.current.scrollHeight : 0, behavior: 'smooth' });
     }
   }, [messages, sending]);
 
   useEffect(() => {
-    inputRef.current?.focus();
+    workspaceRef.current?.focus({ preventScroll: true });
   }, []);
+
+  useEffect(() => {
+    const field = inputRef.current;
+    if (!field) return;
+    field.style.height = 'auto';
+    field.style.height = `${Math.min(field.scrollHeight, 120)}px`;
+  }, [input, language]);
 
   function resetToNewChat() {
     setMobileSidebarOpen(false);
@@ -258,7 +266,7 @@ export default function AI() {
     setFeedback({});
     setInput('');
     setClearModalOpen(false);
-    inputRef.current?.focus();
+    workspaceRef.current?.focus({ preventScroll: true });
   }
 
   const activeFocus: ChatFocus = activeTab === 'task' ? 'specialist' : 'chat';
@@ -469,7 +477,7 @@ export default function AI() {
         description="Confidential sexual health and relationship guidance in English, Tamil, and Tanglish."
       />
 
-      <div id="ai-workspace" className="fixed inset-0 z-20 flex h-full w-full overflow-hidden bg-slate-50 font-sans text-slate-800">
+      <div ref={workspaceRef} tabIndex={-1} id="ai-workspace" className="fixed inset-0 z-20 flex h-full w-full overflow-hidden bg-slate-50 font-sans text-slate-800">
         
         {/* ================= LEFT SIDEBAR ================= */}
         <aside
@@ -784,7 +792,7 @@ export default function AI() {
           {/* ================= CHAT STREAM OR ZERO-STATE ================= */}
           <div
             ref={scrollRef}
-            className="ai-message-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain overflow-x-hidden px-4 py-6 sm:px-8 flex flex-col"
+            className="ai-message-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain overflow-x-hidden px-4 py-3 sm:px-8 sm:py-6 flex flex-col"
           >
             {!hasMessages ? (
               /* ================= ZERO STATE: NAYACURA CLEAN HERO ================= */
@@ -831,62 +839,6 @@ export default function AI() {
                       ? '100% confidential sexual wellness companion. Unga queries-a Tanglish-la tharaalama kelunga.'
                       : '100% confidential clinical intimate health companion. Ask freely in English, தமிழ், or Tanglish.'}
                 </p>
-
-                {/* Main Prompt Capsule */}
-                <div className="w-full max-w-2xl rounded-full border-2 border-emerald-400 bg-white p-2 sm:p-2.5 shadow-xl hover:border-emerald-500 focus-within:border-emerald-600 focus-within:ring-4 focus-within:ring-emerald-500/15 transition-all mb-5">
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      void send();
-                    }}
-                    className="flex items-center gap-2"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setLibraryModalOpen(true)}
-                      className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-[#0B3B82] transition-colors"
-                      title="Attach or explore library"
-                    >
-                      <Plus className="h-5 w-5" />
-                    </button>
-
-                    <input
-                      ref={inputRef as any}
-                      type="text"
-                      value={input}
-                      onChange={(e) => setInput(e.target.value)}
-                      placeholder={
-                        language === 'tanglish'
-                          ? 'Ask Naya something private...'
-                          : language === 'ta'
-                            ? 'நயாவிடம் தனிப்பட்டதாகக் கேளுங்கள்...'
-                            : 'Ask Naya any intimate health doubt...'
-                      }
-                      aria-label="Your message to Naya"
-                      className="min-w-0 flex-1 bg-transparent px-2 text-base font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none"
-                    />
-
-                    {/* Voice Mode Button */}
-                    <button
-                      type="button"
-                      onClick={() => setVoiceModeOpen(true)}
-                      className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-emerald-600 hover:bg-emerald-50 transition-all group"
-                      title="Open Naya Voice Mode"
-                    >
-                      <Mic className="h-5 w-5 transition-transform group-hover:scale-110" />
-                    </button>
-
-                    {/* Send button */}
-                    <button
-                      type="submit"
-                      disabled={!input.trim()}
-                      aria-label="Send message"
-                      className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#16A34A] hover:bg-[#15803D] text-white shadow-md transition-all hover:scale-105 disabled:opacity-30 disabled:hover:scale-100 disabled:hover:bg-[#16A34A]"
-                    >
-                      <ArrowUp className="h-5 w-5 stroke-[2.5]" />
-                    </button>
-                  </form>
-                </div>
 
                 {/* Mode Switcher Tabs (Chat | Specialist Guide) */}
                 <div className="flex items-center gap-2 mb-8">
@@ -1048,22 +1000,21 @@ export default function AI() {
             )}
           </div>
 
-          {/* ================= DOCKED BOTTOM INPUT BAR (Active Chat Mode) ================= */}
-          {hasMessages && (
-            <div className="ai-composer shrink-0 w-full bg-white/95 backdrop-blur-md border-t border-slate-200 py-3.5 px-4 sm:px-8 z-30 shadow-lg">
+          {/* One persistent composer stays visible before and during a conversation. */}
+            <div className="ai-composer shrink-0 w-full bg-white border-t border-slate-200 py-3 px-3 sm:px-8 z-30 shadow-lg">
               <div className="max-w-3xl mx-auto space-y-2">
-                <div className="rounded-full border-2 border-emerald-400 bg-white px-4 py-2 shadow-md transition-all focus-within:border-emerald-600 focus-within:ring-4 focus-within:ring-emerald-500/15">
+                <div className="rounded-2xl border border-slate-300 bg-white px-3 py-2 shadow-sm transition-colors focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-500/15 sm:rounded-3xl">
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
                       void send();
                     }}
-                    className="flex items-center gap-2"
+                    className="flex flex-wrap items-end gap-2 sm:flex-nowrap"
                   >
                     <button
                       type="button"
                       onClick={() => setLibraryModalOpen(true)}
-                      className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-[#0B3B82] transition-colors"
+                      className="order-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-[#0B3B82] transition-colors sm:order-none"
                       title="Attach or explore library"
                     >
                       <Plus className="h-5 w-5" />
@@ -1071,27 +1022,25 @@ export default function AI() {
 
                     <textarea
                       ref={inputRef}
-                      rows={1}
+                      rows={language === 'ta' ? 2 : 1}
+                      maxLength={2000}
+                      aria-label="Your message to Naya"
                       value={input}
-                      onChange={(e) => {
-                        setInput(e.target.value);
-                        e.target.style.height = 'auto';
-                        e.target.style.height = `${Math.min(e.target.scrollHeight, 120)}px`;
-                      }}
+                      onChange={(e) => setInput(e.target.value)}
                       onKeyDown={(e) => {
-                        if (e.key === 'Enter' && !e.shiftKey) {
+                        if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                           e.preventDefault();
                           void send();
                         }
                       }}
-                      placeholder="Ask Naya a follow up question..."
-                      className="max-h-[120px] min-h-[36px] flex-1 resize-none bg-transparent px-2 py-1.5 font-sans text-sm font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none"
+                      placeholder={language === 'ta' ? 'நயாவிடம் உங்கள் கேள்வியைக் கேளுங்கள்...' : language === 'tanglish' ? 'Unga doubt-a type pannunga...' : 'Ask Naya privately...'}
+                      className="order-1 min-h-11 max-h-[120px] w-full min-w-0 basis-full resize-none border-0 bg-transparent px-2 py-2 font-sans text-base leading-6 text-slate-800 placeholder:text-slate-500 focus-visible:outline-none sm:order-none sm:flex-1 sm:basis-0"
                     />
 
                     <button
                       type="button"
                       onClick={() => setVoiceModeOpen(true)}
-                      className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-emerald-600 hover:bg-emerald-50 transition-all group"
+                      className="order-3 ml-auto grid h-11 w-11 shrink-0 place-items-center rounded-full text-emerald-600 hover:bg-emerald-50 transition-colors group sm:order-none sm:ml-0"
                       title="Open Naya Voice Mode"
                     >
                       <Mic className="h-4 w-4 transition-transform group-hover:scale-110" />
@@ -1101,7 +1050,8 @@ export default function AI() {
                       <button
                         type="button"
                         onClick={() => abortRef.current?.abort()}
-                        className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-200 text-slate-700 hover:bg-slate-300 transition-colors"
+                        className="order-4 grid h-11 w-11 shrink-0 place-items-center rounded-full bg-slate-200 text-slate-700 hover:bg-slate-300 transition-colors sm:order-none"
+                        aria-label="Stop generating"
                         title="Stop generating"
                       >
                         <CircleStop className="h-4 w-4" />
@@ -1110,7 +1060,8 @@ export default function AI() {
                       <button
                         type="submit"
                         disabled={!input.trim()}
-                        className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#16A34A] hover:bg-[#15803D] text-white transition-all hover:scale-105 disabled:opacity-30 disabled:hover:scale-100"
+                        className="order-4 grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#16A34A] hover:bg-[#15803D] text-white transition-colors disabled:opacity-30 sm:order-none"
+                        aria-label="Send message"
                         title="Send message"
                       >
                         <ArrowUp className="h-4 w-4 stroke-[2.5]" />
@@ -1118,19 +1069,21 @@ export default function AI() {
                     )}
                   </form>
                 </div>
-                <div className="flex items-center justify-between px-2 text-[11px] text-slate-500">
-                  <span>Naya is an AI companion — not a doctor. It cannot diagnose or prescribe.</span>
-                  <button
+                <div className="flex items-center justify-between gap-2 px-2 text-[11px] leading-4 text-slate-500">
+                  <span className="min-w-0 flex-1">Naya is an AI companion — not a doctor. It cannot diagnose or prescribe.</span>
+                  {hasMessages && <button
                     type="button"
                     onClick={() => setClearModalOpen(true)}
-                    className="font-semibold text-slate-500 hover:text-rose-600 hover:underline transition-colors"
+                    aria-label="Clear conversation"
+                    title="Clear conversation"
+                    className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center font-semibold text-slate-500 hover:text-rose-600 hover:underline transition-colors"
                   >
-                    Clear conversation
-                  </button>
+                    <Trash2 className="h-4 w-4 sm:hidden" aria-hidden="true" />
+                    <span className="hidden sm:inline">Clear conversation</span>
+                  </button>}
                 </div>
               </div>
             </div>
-          )}
 
         </div>
       </div>
