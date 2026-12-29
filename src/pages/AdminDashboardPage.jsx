@@ -597,7 +597,7 @@ export default function AdminDashboardPage({ user, onLogout }) {
                   required
                   value={consoleEmail}
                   onChange={(e) => setConsoleEmail(e.target.value)}
-                  placeholder="admin@nayacura.demo"
+                  placeholder="Enter your administrator email"
                   autoComplete="username"
                   className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-800 focus:border-[#16A34A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#16A34A]/20"
                 />
@@ -1453,7 +1453,7 @@ export default function AdminDashboardPage({ user, onLogout }) {
                       required
                       value={consoleEmail}
                       onChange={(event) => setConsoleEmail(event.target.value)}
-                      placeholder="admin@nayacura.demo"
+                      placeholder="Enter your administrator email"
                       autoComplete="username"
                       className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-[#16A34A] focus:outline-none focus:ring-2 focus:ring-[#16A34A]/20"
                     />

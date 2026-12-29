@@ -7,6 +7,7 @@ import { Seo } from '@/components/Seo';
 
 export default function ForgotPassword() {
   const [params] = useSearchParams();
+  const admin = params.get('portal') === 'admin';
   const clinician = params.get('portal') === 'doctor';
   const signIn = clinician ? '/doctor-login' : params.get('portal') === 'admin' ? '/admin-login' : '/login';
   const [email, setEmail] = useState('');
@@ -36,7 +37,7 @@ export default function ForgotPassword() {
     <>
       <Seo title="Forgot Password" description="Request a secure password reset link." path="/forgot-password" noIndex />
       <div>
-        <p className="eyebrow mb-4">Account recovery</p>
+        <p className="eyebrow mb-4">{admin ? 'Administrator account recovery' : 'Account recovery'}</p>
         <h1 className="display text-[clamp(2.5rem,4.5vw,3.8rem)]">
           A way back <span className="display-soft">in.</span>
         </h1>
@@ -65,7 +66,7 @@ export default function ForgotPassword() {
         ) : (
           <form onSubmit={submit} className="mt-7 space-y-4">
             <p className="font-body text-[12px] leading-relaxed text-mauve">
-              Enter the email address on your account. We will send a single-use link that expires in
+              {admin ? 'Enter your administrator email address.' : 'Enter the email address on your account.'} We will send a single-use link that expires in
               30 minutes.
             </p>
             {error && (

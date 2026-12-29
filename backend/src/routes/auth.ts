@@ -307,7 +307,7 @@ authRouter.post(
           expiresAt: new Date(Date.now() + 30 * 60 * 1000),
         },
       });
-      const resetUrl = `${env.APP_URL}/reset-password?token=${rawToken}${user.role === 'DOCTOR' ? '&portal=doctor' : ''}`;
+      const resetUrl = `${env.APP_URL}/reset-password?token=${rawToken}${user.role === 'DOCTOR' ? '&portal=doctor' : user.role === 'ADMIN' ? '&portal=admin' : ''}`;
       if (env.isDemo && !env.smtpConfigured && user.role !== 'DOCTOR') {
         console.info(`[nayacura demo] Password reset link for local testing: ${resetUrl}`);
       }
