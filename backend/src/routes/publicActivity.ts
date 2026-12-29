@@ -8,6 +8,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { prisma } from '../config/prisma';
 import { requireAuth } from '../middleware/auth';
 import { sendStoreOrderConfirmation } from '../services/mailer';
+import { storeStockRouter } from './storeStock';
 import { storeOrdersRouter } from './storeOrders';
 import { logger } from '../utils/logger';
 import { ConflictError } from '../utils/errors';
@@ -18,6 +19,7 @@ import { ConflictError } from '../utils/errors';
  */
 export const publicActivityRouter = Router();
 publicActivityRouter.use(storeOrdersRouter);
+publicActivityRouter.use(storeStockRouter);
 
 function reference(prefix: string) {
   return `${prefix}-${Math.floor(100000 + Math.random() * 900000)}`;
@@ -31,6 +33,7 @@ const storeOrderSchema = z.object({
   items: z
     .array(
       z.object({
+        productId: z.string().trim().max(150).optional(),
         title: z.string().trim().min(1).max(160),
         quantity: z.number().int().min(1).max(20),
       }),
@@ -53,12 +56,18 @@ publicActivityRouter.post(
     const input = { ...(req.body as z.infer<typeof storeOrderSchema>), email: req.user!.email };
     const ref = input.reference || `NC-ORD-${randomUUID()}`;
     const key = `store-order-receipt:${ref}`;
+    const availability = await prisma.platformSetting.findMany({ where: { key: { startsWith: 'store-stock:' } } });
+    const unavailable = availability.map(row => JSON.parse(row.value)).filter(stock => stock.outOfStock === true);
     const fingerprint = createHash('sha256').update(JSON.stringify({ ...input, userId: req.user!.id })).digest('hex');
     let receipt = { reference: ref, status: 'Received', createdAt: new Date().toISOString(), fingerprint };
     let newOrder = false;
     try {
       await prisma.$transaction(async tx => {
         await tx.platformSetting.create({ data: { key, value: JSON.stringify(receipt) } });
+        if (input.items.some(item => unavailable.some(stock => stock.productId === item.productId || stock.title.trim().toLowerCase() === item.title.trim().toLowerCase()))) {
+          throw new ConflictError('An item in your bag is out of stock. Remove it before placing your order.');
+        }
+
         await tx.patientActivity.create({ data: {
           type: 'STORE_ORDER', reference: ref, status: 'RECEIVED',
           patientName: input.fullName, phone: normalizePhone(input.phone) ?? input.phone,

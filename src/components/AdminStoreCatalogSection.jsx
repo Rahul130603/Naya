@@ -21,6 +21,7 @@ import {
   deleteStoreProduct,
   resetStoreCatalog,
   updateStoreProduct,
+  setStoreProductStock,
 } from '../lib/storeCatalog';
 
 const EMPTY_FORM = {
@@ -32,6 +33,7 @@ const EMPTY_FORM = {
   packageInfo: '',
   desc: '',
   image: '',
+  outOfStock: false,
   consult: false,
   discreetPack: true,
 };
@@ -48,6 +50,7 @@ export default function AdminStoreCatalogSection({ products, onNotify }) {
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [formError, setFormError] = useState('');
+  const [saving, setSaving] = useState(false);
   const [imageLoading, setImageLoading] = useState(false);
 
   const openCreateModal = () => {
@@ -69,6 +72,7 @@ export default function AdminStoreCatalogSection({ products, onNotify }) {
       packageInfo: product.packageInfo || product.size || '',
       desc: product.desc || product.copy || '',
       image: product.image || '',
+      outOfStock: product.outOfStock === true,
       consult: Boolean(product.consult),
       discreetPack: product.discreetPack !== false,
     });
@@ -98,8 +102,9 @@ export default function AdminStoreCatalogSection({ products, onNotify }) {
     }
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
+    if (saving) return;
     setFormError('');
 
     const title = form.title.trim();
@@ -145,22 +150,26 @@ export default function AdminStoreCatalogSection({ products, onNotify }) {
       desc: form.desc.trim(),
       copy: form.desc.trim(),
       image: form.image.trim(),
+      outOfStock: form.outOfStock,
       consult: form.consult,
       discreetPack: form.discreetPack,
     };
 
+    setSaving(true);
     try {
+      const productId = editingId || `prod-${crypto.randomUUID()}`;
+      await setStoreProductStock({ id: productId, title }, form.outOfStock);
       if (editingId) {
         updateStoreProduct(editingId, payload);
         onNotify?.(`Updated "${title}" in Wellness Store.`);
       } else {
-        addStoreProduct(payload);
+        addStoreProduct({ ...payload, id: productId });
         onNotify?.(`Added "${title}" to Wellness Store!`);
       }
       closeModal();
     } catch (error) {
       setFormError(error?.message || 'Could not save product.');
-    }
+    } finally { setSaving(false); }
   };
 
   const handleDelete = (product) => {
@@ -260,7 +269,7 @@ export default function AdminStoreCatalogSection({ products, onNotify }) {
                     )}
 
                     <span className="absolute left-3 top-3 rounded-full bg-white border border-emerald-200 px-2.5 py-0.5 text-[10px] font-bold text-[#15803D]">
-                      {product.consult
+                      {product.outOfStock ? 'Out of stock' : product.consult
                         ? 'Doctor-guided'
                         : discountPct > 0
                           ? `${discountPct}% OFF`
@@ -358,6 +367,11 @@ export default function AdminStoreCatalogSection({ products, onNotify }) {
             </div>
 
             <form onSubmit={handleSubmit} className="mt-5 space-y-5 text-xs">
+              <label className="mb-4 flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-bold text-slate-800">
+                <input type="checkbox" checked={form.outOfStock} onChange={event => setForm(current => ({ ...current, outOfStock: event.target.checked }))} />
+                Out of stock
+                <span className="text-xs font-normal">Customers cannot purchase this product.</span>
+              </label>
               {formError && (
                 <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-bold text-red-700">
                   {formError}
@@ -605,7 +619,7 @@ export default function AdminStoreCatalogSection({ products, onNotify }) {
                   className="inline-flex items-center gap-1.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] px-5 py-2.5 text-xs font-bold text-white shadow-sm transition"
                 >
                   <Plus className="h-4 w-4" />
-                  {editingId ? 'Save Changes' : 'Add Product to Store'}
+                  {saving ? 'Saving…' : editingId ? 'Save Changes' : 'Add Product to Store'}
                 </button>
               </div>
             </form>

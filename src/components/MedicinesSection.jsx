@@ -112,6 +112,7 @@ export default function MedicinesSection({ onOpenLogin, onOrderMedicine, storeOr
 
   useEffect(() => subscribeStoreCatalog((nextProducts) => {
     setProducts(nextProducts);
+    setSelectedProduct(current => current ? nextProducts.find(item => item.id === current.id) || null : null);
     setCart((current) => normalizeCart(current, nextProducts));
   }), []);
 
@@ -151,6 +152,7 @@ export default function MedicinesSection({ onOpenLogin, onOrderMedicine, storeOr
   });
 
   const addToCart = product => {
+    if (product.outOfStock) return;
     setCart(current => normalizeCart([...current, { id: product.id, quantity: 1 }], products));
     setNotice(`${product.title} added to your bag.`);
   };
@@ -172,6 +174,7 @@ export default function MedicinesSection({ onOpenLogin, onOrderMedicine, storeOr
   };
 
   const buyNow = product => {
+    if (product.outOfStock) return;
     setCheckoutError('');
     orderReference.current = null;
     if (!cart.some(line => line.id === product.id)) addToCart(product);
@@ -199,7 +202,7 @@ export default function MedicinesSection({ onOpenLogin, onOrderMedicine, storeOr
     try {
       const receipt = await api('/store-orders', { method: 'POST', body: {
         reference: snapshot.id, fullName: snapshot.name, phone: snapshot.phone,
-        items: snapshot.lines.map(line => ({ title: line.product.title, quantity: line.quantity })),
+        items: snapshot.lines.map(line => ({ productId: line.product.id, title: line.product.title, quantity: line.quantity })),
         totalRupees: snapshot.total, address: snapshot.address, city: snapshot.city,
         postcode: snapshot.postcode, paymentMode: 'COD',
       } });
@@ -578,11 +581,12 @@ export default function MedicinesSection({ onOpenLogin, onOrderMedicine, storeOr
                         ) : (
                           <button 
                             type="button" 
+                            disabled={product.outOfStock}
                             onClick={() => addToCart(product)} 
-                            className="w-full inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-[#16A34A] hover:bg-[#15803D] px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow-md transition-all hover:scale-101"
+                            className="w-full inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-[#16A34A] hover:bg-[#15803D] disabled:bg-slate-300 disabled:text-slate-700 disabled:cursor-not-allowed px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow-md transition-all hover:scale-101"
                           >
                             <Plus className="h-4 w-4" /> 
-                            <span>Add to Bag</span>
+                            <span>{product.outOfStock ? 'Out of stock' : 'Add to Bag'}</span>
                           </button>
                         )}
                       </div>
@@ -711,12 +715,12 @@ export default function MedicinesSection({ onOpenLogin, onOrderMedicine, storeOr
                   <ShoppingBag className="h-4 w-4" /> View bag ({totals.count})
                 </button>
               ) : (
-                <button type="button" onClick={() => addToCart(selectedProduct)} className={secondary}>
-                  <Plus className="h-4 w-4" /> Add to Bag
+                <button type="button" disabled={selectedProduct.outOfStock} onClick={() => addToCart(selectedProduct)} className={secondary}>
+                  <Plus className="h-4 w-4" /> {selectedProduct.outOfStock ? 'Out of stock' : 'Add to Bag'}
                 </button>
               )}
-              <button type="button" onClick={() => buyNow(selectedProduct)} className={primaryGreen}>
-                Buy Now <ArrowRight className="h-4 w-4" />
+              <button type="button" disabled={selectedProduct.outOfStock} onClick={() => buyNow(selectedProduct)} className={primaryGreen}>
+                {selectedProduct.outOfStock ? 'Out of stock' : 'Buy Now'} <ArrowRight className="h-4 w-4" />
               </button>
             </div>
           </div>

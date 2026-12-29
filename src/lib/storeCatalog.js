@@ -4,6 +4,7 @@ export const STORE_CATALOG_KEY = 'nayacura_store_products_v1';
 export const STORE_CATALOG_EVENT = 'nayacura:store-catalog';
 export const DEFAULT_STORE_GROUPS = STORE_CATEGORIES.filter((item) => item !== 'All products');
 
+let serverStock = new Map();
 const hasWindow = () => typeof window !== 'undefined';
 
 function computeDiscountLabel(price, originalPrice) {
@@ -41,6 +42,7 @@ export function normalizeStoreProduct(raw, fallbackId) {
     desc,
     copy: String(raw.copy || desc).trim(),
     image,
+    outOfStock: serverStock.has(id) ? serverStock.get(id) : raw.outOfStock === true,
     consult: Boolean(raw.consult),
     discreetPack: raw.discreetPack !== false,
     kind: raw.kind || 'box',
@@ -134,8 +136,32 @@ export function resetStoreCatalog() {
   return defaults;
 }
 
+export async function setStoreProductStock(product, outOfStock) {
+  const { api } = await import('../portal/lib/api');
+  await api('/admin/store-stock', { method: 'PUT', body: { productId: product.id, title: product.title, outOfStock } });
+  serverStock.set(product.id, outOfStock);
+  if (hasWindow()) window.dispatchEvent(new Event(STORE_CATALOG_EVENT));
+}
+
 export function subscribeStoreCatalog(callback) {
   if (!hasWindow()) return () => {};
+  let active = true;
+  let previous = '';
+  async function refreshStock() {
+    try {
+      const { api } = await import('../portal/lib/api');
+      const result = await api('/store-stock');
+      if (!active) return;
+      const serialized = JSON.stringify(result.stock);
+      if (serialized !== previous) {
+        previous = serialized;
+        serverStock = new Map(result.stock.map(item => [item.productId, item.outOfStock]));
+        callback(listStoreProducts());
+      }
+    } catch { /* Checkout also validates availability on the server. */ }
+  }
+  refreshStock();
+  const timer = window.setInterval(refreshStock, 10000);
   const onUpdate = () => callback(listStoreProducts());
   const onStorage = (event) => {
     if (!event.key || event.key === STORE_CATALOG_KEY) {
@@ -145,6 +171,8 @@ export function subscribeStoreCatalog(callback) {
   window.addEventListener(STORE_CATALOG_EVENT, onUpdate);
   window.addEventListener('storage', onStorage);
   return () => {
+    active = false;
+    window.clearInterval(timer);
     window.removeEventListener(STORE_CATALOG_EVENT, onUpdate);
     window.removeEventListener('storage', onStorage);
   };

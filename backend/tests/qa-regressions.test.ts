@@ -4,7 +4,7 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../src/config/prisma', () => ({ prisma: {
-  platformSetting: { create: vi.fn(), findUnique: vi.fn() },
+  platformSetting: { create: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), upsert: vi.fn() },
   patientActivity: { create: vi.fn(), findMany: vi.fn(), findFirst: vi.fn(), updateMany: vi.fn() },
   supportTicket: { create: vi.fn() },
   session: { findUnique: vi.fn() },
@@ -49,6 +49,7 @@ const support = { name: 'QA Test', email: 'qa@example.test', category: 'GENERAL'
 describe('Manual QA regressions', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.mocked(prisma.platformSetting.findMany).mockResolvedValue([]);
     vi.mocked(prisma.$transaction).mockImplementation(async callback => (callback as Function)(prisma));
     vi.mocked(prisma.patientActivity.findMany).mockResolvedValue([]);
   });
@@ -86,6 +87,7 @@ describe('Manual QA regressions', () => {
     const saved = vi.mocked(prisma.platformSetting.create).mock.calls[0][0].data;
     vi.mocked(prisma.platformSetting.create).mockRejectedValue({ code: 'P2002' });
     vi.mocked(prisma.platformSetting.findUnique).mockResolvedValue(saved as never);
+    vi.mocked(prisma.platformSetting.findMany).mockResolvedValue([{ value: JSON.stringify({ productId: 'a', title: order.items[0].title, outOfStock: true }) }] as never);
     const second = await request(app('PATIENT')).post('/api/store-orders').send(order).expect(201);
     expect(second.body.reference).toEqual(first.body.reference);
     expect(sendStoreOrderConfirmation).toHaveBeenCalledTimes(1);
@@ -133,6 +135,7 @@ describe('Store order tracking', () => {
   const row = { id: 'activity', reference: order.reference, type: 'STORE_ORDER', status: 'RECEIVED', createdAt: new Date(), detail: { userId: 'test-user', items: order.items, totalRupees: 449 } };
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.mocked(prisma.platformSetting.findMany).mockResolvedValue([]);
     vi.mocked(prisma.patientActivity.findMany).mockResolvedValue([]);
     vi.mocked(prisma.patientActivity.findFirst).mockResolvedValue(row as never);
     vi.mocked(prisma.patientActivity.updateMany).mockResolvedValue({ count: 1 });
@@ -192,5 +195,31 @@ describe('Store order tracking', () => {
   it('rejects concurrent updates without overwriting history', async () => {
     vi.mocked(prisma.patientActivity.updateMany).mockResolvedValue({ count: 0 });
     await request(app('ADMIN')).patch(`/api/admin/store-orders/${order.reference}`).send({ expectedStatus: 'RECEIVED', status: 'CONFIRMED' }).expect(409);
+  });
+});
+
+
+describe('Product availability', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(prisma.platformSetting.findMany).mockResolvedValue([]);
+    vi.mocked(prisma.$transaction).mockImplementation(async callback => (callback as Function)(prisma));
+  });
+  it('allows public stock reads and restricts stock changes to admins', async () => {
+    await request(app()).get('/api/store-stock').expect(200);
+    await request(app()).put('/api/admin/store-stock').send({ productId: 'a', title: 'Product', outOfStock: true }).expect(401);
+    await request(app('PATIENT')).put('/api/admin/store-stock').send({ productId: 'a', title: 'Product', outOfStock: true }).expect(403);
+    await request(app('ADMIN')).put('/api/admin/store-stock').send({ productId: 'a', title: 'Product', outOfStock: true }).expect(200);
+    expect(prisma.platformSetting.upsert).toHaveBeenCalledWith(expect.objectContaining({ where: { key: 'store-stock:a' } }));
+  });
+  it('rejects checkout for unavailable products without saving an order or sending email', async () => {
+    vi.mocked(prisma.platformSetting.findMany).mockResolvedValue([{ value: JSON.stringify({ productId: 'a', title: order.items[0].title, outOfStock: true }) }] as never);
+    await request(app('PATIENT')).post('/api/store-orders').send(order).expect(409);
+    expect(prisma.patientActivity.create).not.toHaveBeenCalled();
+    expect(sendStoreOrderConfirmation).not.toHaveBeenCalled();
+  });
+  it('allows checkout once the product is back in stock', async () => {
+    vi.mocked(prisma.platformSetting.findMany).mockResolvedValue([{ value: JSON.stringify({ productId: 'a', title: order.items[0].title, outOfStock: false }) }] as never);
+    await request(app('PATIENT')).post('/api/store-orders').send(order).expect(201);
   });
 });

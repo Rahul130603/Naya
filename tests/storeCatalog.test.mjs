@@ -91,3 +91,9 @@ test('normalizeStoreProduct rejects empty title and clamps originalPrice to pric
   assert.equal(normalized.originalPrice, 500);
   assert.equal(normalized.discount, '');
 });
+
+test('product availability defaults to in stock and preserves explicit out of stock', () => {
+  assert.equal(normalizeStoreProduct({ title: 'Product', price: 100 }).outOfStock, false);
+  assert.equal(normalizeStoreProduct({ title: 'Product', price: 100, outOfStock: true }).outOfStock, true);
+  assert.equal(normalizeStoreProduct({ title: 'Product', price: 100, outOfStock: false }).outOfStock, false);
+});

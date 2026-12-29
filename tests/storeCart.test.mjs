@@ -50,3 +50,9 @@ test('decreasing to zero removes the line and recalculates delivery', () => {
   assert.deepEqual(reduced, [{ id: 'b', quantity: 1 }]);
   assert.equal(totals.total, 449);
 });
+
+test('out of stock items cannot remain in a purchasable cart', () => {
+  const stock = products.map(product => ({ ...product, outOfStock: product.id === 'a' }));
+  assert.deepEqual(normalizeCart([{ id: 'a', quantity: 2 }, { id: 'b', quantity: 1 }], stock), [{ id: 'b', quantity: 1 }]);
+  assert.equal(cartTotals([{ id: 'a', quantity: 2 }], stock).total, 0);
+});
