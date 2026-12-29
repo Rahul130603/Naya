@@ -639,6 +639,9 @@ export default function AI() {
 
             {/* Sidebar Bottom: User Profile */}
             <div className="border-t border-slate-100 p-3 bg-slate-50/50">
+              <button type="button" onClick={() => { setMobileSidebarOpen(false); setSafetyModalOpen(true); }} className="mb-3 flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-brand-navy hover:bg-slate-100">
+                <Settings className="h-5 w-5" aria-hidden="true" /> Settings & Privacy
+              </button>
               <div className="flex items-center justify-between rounded-2xl p-2 bg-white border border-slate-200/80 shadow-2xs">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#0B3B82] to-[#16A34A] text-xs font-bold text-white shadow-xs">
@@ -720,7 +723,6 @@ export default function AI() {
                   onClick={() => setModelDropdownOpen(!modelDropdownOpen)}
                   className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-800 hover:border-emerald-300 hover:bg-slate-50 transition-colors shadow-2xs"
                 >
-                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
                   <span>{selectedModel}</span>
                   <ChevronDown className="h-3 w-3 text-slate-400" />
                 </button>
