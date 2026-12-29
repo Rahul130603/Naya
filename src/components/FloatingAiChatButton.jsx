@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowUp,
-  BrainCircuit,
   Check,
   CircleStop,
   Copy,
@@ -288,10 +287,10 @@ export default function FloatingAiChatButton() {
           aria-label="Open Naya AI quick chat"
           aria-expanded={false}
           title="Ask Naya AI"
-          className="group flex items-center gap-2.5 rounded-full border-2 border-brand-navy bg-brand-navy py-2 pl-2 pr-3.5 text-white shadow-lg transition-colors duration-200 hover:bg-brand-navy-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B3B82] active:scale-95 md:pr-4"
+          className="group flex items-center gap-2.5 rounded-full border-2 border-emerald-300 bg-gradient-to-br from-emerald-500 to-teal-700 py-2 pl-2 pr-3.5 text-white shadow-[0_10px_28px_rgba(16,185,129,0.38)] transition-all duration-200 hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B3B82] active:scale-95 md:pr-4"
         >
           <span className="relative grid h-10 w-10 place-items-center rounded-full bg-white/15">
-            <BrainCircuit className="h-7 w-7" strokeWidth={1.8} aria-hidden="true" />
+            <img src="/naya-ai-icon.png" alt="" aria-hidden="true" className="h-8 w-8 object-contain brightness-0 invert" />
           </span>
           <span className="hidden text-xs font-extrabold tracking-wide sm:inline">
             Ask Naya AI
