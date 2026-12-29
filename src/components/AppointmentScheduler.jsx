@@ -125,7 +125,7 @@ export default function AppointmentScheduler({ onBookingSuccess, onClose }) {
     <section className="bg-[#FCFCFD] text-[#25272D]">
       <div className="mx-auto grid min-h-[650px] max-w-[1440px] lg:grid-cols-[minmax(260px,0.85fr)_minmax(0,1.55fr)]">
         <aside className={`${step === 'schedule' ? 'flex' : 'hidden lg:flex'} min-w-0 flex-col border-b border-slate-200 bg-white px-4 py-5 sm:px-10 sm:py-9 lg:border-b-0 lg:border-r lg:py-12`}>
-          <ShieldCheck className="mb-7 hidden sm:block h-12 w-12 fill-blue-100 text-[#1686E8]" aria-hidden="true" />
+          <ShieldCheck className="mb-7 hidden sm:block h-12 w-12 fill-brand-navy-soft text-brand-navy" aria-hidden="true" />
           <h1 className="text-2xl sm:text-4xl font-bold tracking-tight">Book Online Consult</h1>
           <p className="mt-6 hidden sm:block max-w-sm text-lg leading-relaxed text-slate-500">One private online booking — talk via Video or Audio anytime during your session.</p>
           <label className="mt-4 sm:mt-8 text-sm font-medium text-slate-500">
@@ -139,8 +139,8 @@ export default function AppointmentScheduler({ onBookingSuccess, onClose }) {
           <p className="mt-5 flex items-start gap-2 text-sm leading-relaxed text-slate-500"><Video className="mt-0.5 h-4 w-4 shrink-0 text-brand-green" aria-hidden="true" />100% Online · Video or Audio during call</p>
           <p className="mt-4 font-semibold text-brand-navy">₹{onlineFee} <span className="text-sm font-normal text-slate-500">· Online Session</span></p>
           <div className="hidden lg:block mt-8 pt-6 lg:mt-auto">
-            {step === 'details' ? <button type="button" onClick={() => setStep('schedule')} className={`inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-[#1686E8] ${focusClass}`}><ArrowLeft className="h-4 w-4" /> Back</button>
-              : <button type="button" onClick={onClose} className={`inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-[#1686E8] ${focusClass}`}><ArrowLeft className="h-4 w-4" /> Back</button>}
+            {step === 'details' ? <button type="button" onClick={() => setStep('schedule')} className={`inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-brand-navy ${focusClass}`}><ArrowLeft className="h-4 w-4" /> Back</button>
+              : <button type="button" onClick={onClose} className={`inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-brand-navy ${focusClass}`}><ArrowLeft className="h-4 w-4" /> Back</button>}
           </div>
         </aside>
 
@@ -152,7 +152,7 @@ export default function AppointmentScheduler({ onBookingSuccess, onClose }) {
               {dates.map((date, index) => {
                 const count = availableForDay(index).length;
                 return <div key={date.toISOString()} className="w-[78px] shrink-0 text-center">
-                  <button type="button" disabled={!count} aria-pressed={dayIndex === index} aria-label={`${dateLabel(date)}, ${count} slots`} onClick={() => { setDayIndex(index); setSelectedSlot(''); }} className={`flex h-[78px] w-full flex-col items-center justify-center gap-1 rounded-2xl border ${focusClass} ${dayIndex === index ? 'border-[#1686E8] bg-[#1686E8] text-white shadow-md' : 'border-slate-200 bg-white shadow-sm hover:border-blue-400'} disabled:cursor-not-allowed disabled:border-transparent disabled:bg-[#F2F3F5] disabled:text-slate-300 disabled:shadow-none`}>
+                  <button type="button" disabled={!count} aria-pressed={dayIndex === index} aria-label={`${dateLabel(date)}, ${count} slots`} onClick={() => { setDayIndex(index); setSelectedSlot(''); }} className={`flex h-[78px] w-full flex-col items-center justify-center gap-1 rounded-2xl border ${focusClass} ${dayIndex === index ? 'border-brand-navy bg-brand-navy text-white shadow-md' : 'border-slate-200 bg-white shadow-sm hover:border-brand-navy'} disabled:cursor-not-allowed disabled:border-transparent disabled:bg-[#F2F3F5] disabled:text-slate-300 disabled:shadow-none`}>
                     <span className="text-xs uppercase">{index === 0 ? 'Today' : date.toLocaleDateString('en-IN', { weekday: 'short', timeZone: TIME_ZONE })}</span>
                     <span className="text-2xl font-semibold">{date.toLocaleDateString('en-IN', { day: 'numeric', timeZone: TIME_ZONE })}</span>
                   </button>
@@ -167,13 +167,13 @@ export default function AppointmentScheduler({ onBookingSuccess, onClose }) {
             <div className="space-y-7">
               {groups.map(({ title, Icon, slots }) => <fieldset key={title}>
                 <legend className="mb-3 flex items-center gap-2 text-base text-slate-500"><Icon className="h-5 w-5" aria-hidden="true" />{title}</legend>
-                <div className="flex flex-wrap gap-3">{slots.map(slot => <button key={slot} type="button" disabled={!available.includes(slot)} aria-pressed={selectedSlot === slot} onClick={() => setSelectedSlot(slot)} className={`min-h-10 rounded-lg border px-3 py-2 text-sm font-medium ${focusClass} ${selectedSlot === slot ? 'border-[#1686E8] bg-[#1686E8] text-white shadow-sm' : 'border-slate-200 bg-white shadow-sm hover:border-blue-400'} disabled:cursor-not-allowed disabled:border-transparent disabled:bg-[#F2F3F5] disabled:text-slate-400 disabled:shadow-none`}>{slot}</button>)}</div>
+                <div className="flex flex-wrap gap-3">{slots.map(slot => <button key={slot} type="button" disabled={!available.includes(slot)} aria-pressed={selectedSlot === slot} onClick={() => setSelectedSlot(slot)} className={`min-h-10 rounded-lg border px-3 py-2 text-sm font-medium ${focusClass} ${selectedSlot === slot ? 'border-brand-navy bg-brand-navy text-white shadow-sm' : 'border-slate-200 bg-white shadow-sm hover:border-brand-navy'} disabled:cursor-not-allowed disabled:border-transparent disabled:bg-[#F2F3F5] disabled:text-slate-400 disabled:shadow-none`}>{slot}</button>)}</div>
               </fieldset>)}
             </div>
             {!available.length && <p role="status" className="mt-6 text-sm text-slate-500">No slots available for this date. Choose another day or specialist.</p>}
             <div className="mt-auto flex flex-col justify-between gap-5 pt-12 sm:flex-row sm:items-end">
               <p aria-live="polite" className="max-w-xs text-sm leading-relaxed text-slate-500">{selectedSlot ? `${dateLabel(dates[dayIndex])} at ${selectedSlot} · Asia/Kolkata` : 'Select an available date and time to schedule your private consultation.'}</p>
-              <button type="button" disabled={!available.includes(selectedSlot)} onClick={() => setStep('details')} className={`inline-flex min-h-12 items-center justify-center gap-3 rounded-xl bg-[#1686E8] px-5 py-3 text-lg font-medium text-white hover:bg-blue-600 disabled:cursor-not-allowed disabled:bg-[#DFDFDF] disabled:text-[#A0A0A0] ${focusClass}`}>Confirm Schedule <ArrowRight className="h-5 w-5" /></button>
+              <button type="button" disabled={!available.includes(selectedSlot)} onClick={() => setStep('details')} className={`inline-flex min-h-12 items-center justify-center gap-3 rounded-xl bg-brand-navy px-5 py-3 text-lg font-medium text-white hover:bg-brand-navy-dark disabled:cursor-not-allowed disabled:bg-[#DFDFDF] disabled:text-[#A0A0A0] ${focusClass}`}>Confirm Schedule <ArrowRight className="h-5 w-5" /></button>
             </div>
           </>}
 
