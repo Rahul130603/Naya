@@ -796,7 +796,7 @@ export default function AI() {
           >
             {!hasMessages ? (
               /* ================= ZERO STATE: NAYACURA CLEAN HERO ================= */
-              <div className="flex min-h-full my-auto flex-col items-center justify-center max-w-3xl mx-auto py-8 text-center animate-fade-in">
+              <div className="flex min-h-full shrink-0 flex-col items-center justify-start max-w-3xl mx-auto py-8 text-center animate-fade-in">
                 
                 {/* Greeting Title */}
                 <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[#0B3B82] mb-2">
