@@ -275,12 +275,6 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[700px] h-[350px] bg-gradient-to-b from-emerald-100/50 via-blue-50/20 to-transparent blur-3xl pointer-events-none -z-10" />
 
       <div className="max-w-6xl mx-auto">
-        {/* Breadcrumb Navigation */}
-        <nav className="flex items-center gap-2 text-xs font-semibold text-slate-500 mb-6">
-          <Link to="/" className="hover:text-[#0B3B82] transition-colors">Home</Link>
-          <ChevronRight className="h-3 w-3 text-slate-400" />
-          <span className="text-[#0B3B82] font-bold capitalize">{selectedRole} Sign In</span>
-        </nav>
 
         {/* ROLE SELECTOR TABS (Patient | Doctor | Admin | Store Console) */}
         <div className="flex justify-center mb-8">

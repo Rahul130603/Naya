@@ -505,7 +505,7 @@ function WebsiteApp() {
       </main>
 
       {/* Footer with full page links */}
-      {!hideChrome && <Footer onOpenDoctorOnboarding={() => setIsDoctorOnboardingOpen(true)} />}
+      {!hideChrome && !isAuthPage && <Footer onOpenDoctorOnboarding={() => setIsDoctorOnboardingOpen(true)} />}
 
       {showMobileTabBar && <MobileTabBar user={user} onBook={() => setIsScheduleModalOpen(true)} />}
 
