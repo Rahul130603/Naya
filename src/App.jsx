@@ -29,6 +29,8 @@ import DoctorRegisterPage from './pages/DoctorRegisterPage';
 import PatientDashboardPage from './pages/PatientDashboardPage';
 import DoctorDashboardPage from './pages/DoctorDashboardPage';
 import AdminDashboardPage from './pages/AdminDashboardPage';
+import StoreLoginPage from './pages/StoreLoginPage';
+import StoreConsoleDashboardPage from './pages/StoreConsoleDashboardPage';
 import BookingScheduleModal from './components/BookingScheduleModal';
 
 // Modals
@@ -51,7 +53,7 @@ function WebsiteApp() {
   const location = useLocation();
   usePageSeo(location.pathname);
   const isDashboard = location.pathname.includes('dashboard');
-  const isAuthPage = /^\/(login|patient-login|doctor-login|admin-login|doctor-register|doctor\/register|forgot-password|reset-password|verify-email)/.test(location.pathname);
+  const isAuthPage = /^\/(login|patient-login|doctor-login|admin-login|store-login|doctor-register|doctor\/register|forgot-password|reset-password|verify-email)/.test(location.pathname);
   const showMobileTabBar = !isDashboard && !isAuthPage;
   const [selectedCity, setSelectedCity] = useState('Chennai');
   const [selectedSpecialty, setSelectedSpecialty] = useState('All');
@@ -420,6 +422,26 @@ function WebsiteApp() {
                 />
               </WebsiteSessionGuard>
             } 
+          />
+          <Route
+            path="/store-login"
+            element={
+              <StoreLoginPage
+                onLoginSuccess={handleLoginSuccess}
+                currentUser={user}
+              />
+            }
+          />
+          <Route
+            path="/store-dashboard"
+            element={
+              <WebsiteSessionGuard role="store_manager">
+                <StoreConsoleDashboardPage
+                  user={user}
+                  onLogout={handleLogout}
+                />
+              </WebsiteSessionGuard>
+            }
           />
           <Route 
             path="/admin-dashboard" 

@@ -101,6 +101,8 @@ const PRIVATE_PREFIXES = [
   '/patient-dashboard',
   '/doctor-dashboard',
   '/admin-dashboard',
+  '/store-dashboard',
+  '/store-login',
   '/dashboard',
   '/login',
   '/patient-login',

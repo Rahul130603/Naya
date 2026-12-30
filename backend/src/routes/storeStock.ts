@@ -11,7 +11,7 @@ storeStockRouter.get('/store-stock', asyncHandler(async (_req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.json({ stock: rows.map(row => JSON.parse(row.value)) });
 }));
-storeStockRouter.put('/admin/store-stock', requireAuth, requireRole('ADMIN'), validate(schema), asyncHandler(async (req, res) => {
+storeStockRouter.put('/admin/store-stock', requireAuth, requireRole('ADMIN', 'STORE_MANAGER'), validate(schema), asyncHandler(async (req, res) => {
   const input = req.body as z.infer<typeof schema>;
   const key = `store-stock:${input.productId}`;
   await prisma.platformSetting.upsert({ where: { key }, create: { key, value: JSON.stringify(input) }, update: { value: JSON.stringify(input) } });

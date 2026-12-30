@@ -21,6 +21,7 @@ import {
 } from '../lib/doctorRegistry';
 import { getDocument } from '../lib/documentStore';
 import AdminStoreCatalogSection from '../components/AdminStoreCatalogSection';
+import AdminStoreManagersSection from '../components/AdminStoreManagersSection';
 import { listStoreProducts, subscribeStoreCatalog } from '../lib/storeCatalog';
 import { 
   LayoutDashboard,
@@ -64,6 +65,7 @@ const SECTION_TITLES = {
   security: 'HIPAA Compliance & Security',
   store: 'Wellness Store Catalog',
   orders: 'Wellness Store Orders Ledger',
+  storeStaff: 'Store Console Staff',
   activity: 'Patient Activity (Live)',
   settings: 'System Configuration'
 };
@@ -503,6 +505,7 @@ export default function AdminDashboardPage({ user, onLogout }) {
     { key: 'security', label: 'HIPAA & Security', icon: ShieldCheck },
     { key: 'store', label: 'Store Catalog', icon: ShoppingBag },
     { key: 'orders', label: 'Store Orders Ledger', icon: FileCheck },
+    { key: 'storeStaff', label: 'Store Console Staff', icon: Users },
     { key: 'activity', label: 'Patient Activity', icon: Activity },
   ];
 
@@ -1424,6 +1427,7 @@ export default function AdminDashboardPage({ user, onLogout }) {
 
           {/* ==================== F. STORE ORDERS LEDGER ==================== */}
           {activeSection === 'orders' && <AdminStoreOrders />}
+          {activeSection === 'storeStaff' && <AdminStoreManagersSection />}
 
           {activeSection === 'activity' && (
             <div className="space-y-5 animate-fade-in">

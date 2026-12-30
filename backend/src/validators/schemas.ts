@@ -26,7 +26,7 @@ export const registerSchema = z.object({
 export const loginSchema = z.object({
   email,
   password: z.string().min(1, 'Please enter your password.').max(128),
-  role: z.enum(['PATIENT', 'DOCTOR', 'ADMIN']).optional(),
+  role: z.enum(['PATIENT', 'DOCTOR', 'ADMIN', 'STORE_MANAGER']).optional(),
   // Development only: lets the demo admin console obtain a session without an
   // authenticator app. Ignored entirely in production.
   skipMfa: z.boolean().optional(),

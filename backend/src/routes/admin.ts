@@ -14,6 +14,7 @@ import { NotFoundError, ValidationError } from '../utils/errors';
 import { audit } from '../utils/audit';
 import { env } from '../config/env';
 import { hashToken, randomToken } from '../utils/crypto';
+import { hashPassword } from '../services/passwords';
 import { sendDoctorApproval } from '../services/mailer';
 import { applicationDocumentPath, applicationDocumentTypes, privateApplicationDocumentTypes } from '../services/clinicianApplicationDocuments';
 import { listActivity } from '../services/activity';
@@ -21,6 +22,86 @@ import { listActivity } from '../services/activity';
 export const adminRouter = Router();
 
 adminRouter.use(requireAuth, requireRole('ADMIN'));
+
+const createStoreManagerSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  email: z.string().trim().email().max(160),
+  password: z.string().min(8).max(128),
+});
+
+adminRouter.get(
+  '/store-managers',
+  asyncHandler(async (_req, res) => {
+    const users = await prisma.user.findMany({
+      where: { role: 'STORE_MANAGER', deletedAt: null },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, name: true, email: true, role: true, createdAt: true, lastLoginAt: true },
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ managers: users });
+  }),
+);
+
+adminRouter.post(
+  '/store-managers',
+  validate(createStoreManagerSchema),
+  asyncHandler(async (req, res) => {
+    const input = req.body as z.infer<typeof createStoreManagerSchema>;
+    const email = input.email.toLowerCase();
+    const existing = await prisma.user.findUnique({ where: { email } });
+    if (existing && !existing.deletedAt) {
+      throw new ValidationError({ email: ['An account with this email already exists.'] });
+    }
+    const passwordHash = await hashPassword(input.password);
+    const manager = existing
+      ? await prisma.user.update({
+          where: { id: existing.id },
+          data: { name: input.name, passwordHash, role: 'STORE_MANAGER', deletedAt: null, emailVerified: true },
+          select: { id: true, name: true, email: true, role: true, createdAt: true, lastLoginAt: true },
+        })
+      : await prisma.user.create({
+          data: { name: input.name, email, passwordHash, role: 'STORE_MANAGER', emailVerified: true },
+          select: { id: true, name: true, email: true, role: true, createdAt: true, lastLoginAt: true },
+        });
+    await audit({
+      req,
+      action: 'STORE_MANAGER_CREATED',
+      entityType: 'User',
+      entityId: manager.id,
+      metadata: { email: manager.email },
+    });
+    res.status(201).json({ manager });
+  }),
+);
+
+adminRouter.delete(
+  '/store-managers/:id',
+  asyncHandler(async (req, res) => {
+    const target = await prisma.user.findFirst({
+      where: { id: req.params.id, role: 'STORE_MANAGER', deletedAt: null },
+      select: { id: true, email: true },
+    });
+    if (!target) throw new NotFoundError('Store Console account not found.');
+    await prisma.$transaction([
+      prisma.session.updateMany({
+        where: { userId: target.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      }),
+      prisma.user.update({
+        where: { id: target.id },
+        data: { deletedAt: new Date() },
+      }),
+    ]);
+    await audit({
+      req,
+      action: 'STORE_MANAGER_REMOVED',
+      entityType: 'User',
+      entityId: target.id,
+      metadata: { email: target.email },
+    });
+    res.json({ ok: true });
+  }),
+);
 
 adminRouter.get(
   '/activity',

@@ -2,8 +2,8 @@ import { cloneElement, useEffect, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { api } from '../portal/lib/api';
 
-const dashboards = { patient: '/patient-dashboard', doctor: '/doctor-dashboard', admin: '/admin-dashboard' };
-const loginPages = { patient: '/login', doctor: '/doctor-login', admin: '/admin-login' };
+const dashboards = { patient: '/patient-dashboard', doctor: '/doctor-dashboard', admin: '/admin-dashboard', store_manager: '/store-dashboard' };
+const loginPages = { patient: '/login', doctor: '/doctor-login', admin: '/admin-login', store_manager: '/store-login' };
 
 export default function WebsiteSessionGuard({ role, children }) {
   const location = useLocation();

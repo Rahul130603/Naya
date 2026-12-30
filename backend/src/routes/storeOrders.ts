@@ -43,7 +43,7 @@ storeOrdersRouter.get('/store-orders', requireAuth, asyncHandler(async (req, res
   res.setHeader('Cache-Control', 'no-store');
   res.json({ orders: rows.map(present) });
 }));
-storeOrdersRouter.get('/admin/store-orders', requireAuth, requireRole('ADMIN'), asyncHandler(async (_req, res) => {
+storeOrdersRouter.get('/admin/store-orders', requireAuth, requireRole('ADMIN', 'STORE_MANAGER'), asyncHandler(async (_req, res) => {
   const rows = await prisma.patientActivity.findMany({ where: { type: 'STORE_ORDER' }, orderBy: { createdAt: 'desc' }, take: 500 });
   res.setHeader('Cache-Control', 'no-store');
   res.json({ orders: rows.map(present) });
@@ -54,7 +54,7 @@ const updateSchema = z.object({
   estimatedDelivery: z.string().trim().max(100).optional(), note: z.string().trim().max(500).default(''),
   refundReference: z.string().trim().max(150).optional(),
 });
-storeOrdersRouter.patch('/admin/store-orders/:reference', requireAuth, requireRole('ADMIN'), validate(updateSchema), asyncHandler(async (req, res) => {
+storeOrdersRouter.patch('/admin/store-orders/:reference', requireAuth, requireRole('ADMIN', 'STORE_MANAGER'), validate(updateSchema), asyncHandler(async (req, res) => {
   const input = req.body as z.infer<typeof updateSchema>;
   const row = await prisma.patientActivity.findFirst({ where: { reference: req.params.reference, type: 'STORE_ORDER' } });
   if (!row) throw new NotFoundError('Order not found.');
