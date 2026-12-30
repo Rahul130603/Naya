@@ -8,8 +8,6 @@ import { createHash, randomUUID } from 'node:crypto';
 import { prisma } from '../config/prisma';
 import { requireAuth } from '../middleware/auth';
 import { sendStoreOrderConfirmation } from '../services/mailer';
-import { storeStockRouter } from './storeStock';
-import { storeOrdersRouter } from './storeOrders';
 import { logger } from '../utils/logger';
 import { ConflictError } from '../utils/errors';
 
@@ -18,8 +16,6 @@ import { ConflictError } from '../utils/errors';
  * video/audio consult request reaches the admin operations console.
  */
 export const publicActivityRouter = Router();
-publicActivityRouter.use(storeOrdersRouter);
-publicActivityRouter.use(storeStockRouter);
 
 function reference(prefix: string) {
   return `${prefix}-${Math.floor(100000 + Math.random() * 900000)}`;

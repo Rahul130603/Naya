@@ -18,6 +18,8 @@ import { appointmentsRouter } from './routes/appointments';
 import { patientRouter } from './routes/patient';
 import { doctorRouter } from './routes/doctor';
 import { adminRouter } from './routes/admin';
+import { storeOrdersRouter } from './routes/storeOrders';
+import { storeStockRouter } from './routes/storeStock';
 import { aiRouter } from './routes/ai';
 import { supportRouter } from './routes/support';
 import { newsletterRouter } from './routes/newsletter';
@@ -119,6 +121,9 @@ export function createApp() {
   app.use('/api/appointments', appointmentsRouter);
   app.use('/api/patient', patientRouter);
   app.use('/api/doctor', doctorRouter);
+  // Store order & stock endpoints allow both ADMIN and STORE_MANAGER, so mount before adminRouter's ADMIN-only guard.
+  app.use('/api', storeOrdersRouter);
+  app.use('/api', storeStockRouter);
   app.use('/api/admin', adminRouter);
   app.use('/api/ai', aiRouter);
   app.use('/api/support', supportRouter);

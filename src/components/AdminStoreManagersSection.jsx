@@ -73,7 +73,8 @@ export default function AdminStoreManagersSection() {
       setPassword('');
       setShowPassword(false);
     } catch (err) {
-      setError(err?.message || 'Could not create Store Console account.');
+      const details = err?.details && typeof err.details === 'object' ? Object.values(err.details).flat().filter(Boolean) : [];
+      setError(details[0] || err?.message || 'Could not create Store Console account.');
     } finally {
       setBusy(false);
     }
