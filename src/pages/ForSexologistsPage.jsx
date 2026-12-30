@@ -147,6 +147,9 @@ export default function ForSexologistsPage({ onOpenDoctorOnboarding }) {
                     <option>Women's Sexual Health</option>
                     <option>Psychologist & Sex Therapist</option>
                     <option>Venereologist / STI Specialist</option>
+                    <option>Pelvic Floor Physiotherapist</option>
+                    <option>Psychiatrist</option>
+                    <option>Rehabilitation Specialist</option>
                   </select>
                 </div>
               </div>

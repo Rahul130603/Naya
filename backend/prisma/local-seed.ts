@@ -5,7 +5,8 @@ async function main() {
   const specializations = [
     ['clinical-sexology', 'Clinical Sexology'], ['andrology-urology', 'Andrology & Urology'],
     ['womens-sexual-health', 'Women’s Sexual Health'], ['psychosexual-therapy', 'Psychosexual Therapy'],
-    ['sti-care', 'Sexual Health & STI Care'],
+    ['sti-care', 'Sexual Health & STI Care'], ['pelvic-floor-rehab', 'Pelvic Floor Physiotherapy'],
+    ['psychiatrist', 'Psychiatry'], ['rehabilitation-specialist', 'Rehabilitation'],
   ];
   for (const [slug, name] of specializations) await prisma.specialization.upsert({ where: { slug }, create: { slug, name }, update: {} });
   const category = await prisma.serviceCategory.upsert({ where: { slug: 'sexual-wellness' }, update: {}, create: {
@@ -19,6 +20,8 @@ async function main() {
     ['womens-sexual-health', 'Women’s sexual health', 'Speak with a clinician about discomfort and other sexual health concerns.'],
     ['sexual-health-sti', 'Sexual health & STI care', 'Get a clinical assessment and advice about appropriate testing.'],
     ['psychosexual-counselling', 'Psychosexual counselling', 'Explore emotional concerns about intimacy with a qualified professional.'],
+    ['psychiatry-care', 'Psychiatry care', 'Consult a psychiatrist for mood, anxiety, sleep or medication-related concerns.'],
+    ['rehabilitation-programs', 'Rehabilitation programs', 'Explore guided pelvic floor, habit wellbeing or vitality recovery plans after assessment.'],
   ];
   for (const [slug, name, summary] of services) await prisma.service.upsert({ where: { slug }, update: {}, create: { slug, name, summary, categoryId: category.id } });
   console.log('Reference services and specializations ready. No sample clinical data or credentials created.');

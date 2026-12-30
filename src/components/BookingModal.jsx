@@ -65,6 +65,7 @@ export default function BookingModal({
   isOpen, 
   onClose, 
   doctor, 
+  careGuideTitle,
   onBookingSuccess,
 }) {
   const [selectedDate, setSelectedDate] = useState(() => startOfDay(new Date()));
@@ -287,6 +288,12 @@ export default function BookingModal({
       subtitle={isConfirmed ? 'Your private online session has been registered with the doctor.' : `With ${doctor.name}`}
       maxWidth="max-w-xl"
     >
+      {!isConfirmed && careGuideTitle && (
+        <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-slate-700">
+          <p className="font-bold text-brand-navy">Guide you explored: {careGuideTitle}</p>
+          <p className="mt-1">This is a reading reference. Describe what you would like to discuss in your own words below.</p>
+        </div>
+      )}
       {isConfirmed ? (
         <div className="text-center py-4 space-y-6">
           <div className="w-16 h-16 bg-emerald-100 text-brand-green rounded-full flex items-center justify-center mx-auto shadow-inner">

@@ -8,6 +8,8 @@
   <url><loc>https://www.nayacura.com/wellness-store</loc><lastmod>2026-11-28</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://www.nayacura.com/health-feed</loc><lastmod>2026-11-28</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>
   <url><loc>https://www.nayacura.com/ask-doctor</loc><lastmod>2026-11-28</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://www.nayacura.com/psychiatry</loc><lastmod>2026-12-30</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.nayacura.com/rehabilitation</loc><lastmod>2026-12-30</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://www.nayacura.com/for-sexologists</loc><lastmod>2026-11-28</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://www.nayacura.com/about</loc><lastmod>2026-11-28</lastmod><changefreq>monthly</changefreq><priority>0.5</priority></url>
   <url><loc>https://www.nayacura.com/contact</loc><lastmod>2026-11-28</lastmod><changefreq>monthly</changefreq><priority>0.5</priority></url>
@@ -21,4 +23,10 @@
   <url><loc>https://www.nayacura.com/condition/testosterone</loc><lastmod>2026-11-28</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://www.nayacura.com/condition/sti-screening</loc><lastmod>2026-11-28</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://www.nayacura.com/condition/zsr-circumcision</loc><lastmod>2026-11-28</lastmod><changefreq>monthly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://www.nayacura.com/rehabilitation/pelvic-pain-and-recovery</loc><lastmod>2026-12-30</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://www.nayacura.com/rehabilitation/habit-and-digital-support</loc><lastmod>2026-12-30</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://www.nayacura.com/rehabilitation/stress-sleep-and-routine</loc><lastmod>2026-12-30</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://www.nayacura.com/psychiatry/anxiety-and-intimacy</loc><lastmod>2026-12-30</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://www.nayacura.com/psychiatry/mood-and-sleep</loc><lastmod>2026-12-30</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://www.nayacura.com/psychiatry/medication-and-intimacy</loc><lastmod>2026-12-30</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
 </urlset>

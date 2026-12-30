@@ -19,6 +19,10 @@ import PrivacyStandardsPage from './pages/PrivacyStandardsPage';
 import ForSexologistsPage from './pages/ForSexologistsPage';
 import AboutPage from './pages/AboutPage';
 import ContactPage from './pages/ContactPage';
+import PsychiatryPage from './pages/PsychiatryPage';
+import RehabilitationPage from './pages/RehabilitationPage';
+import CareGuidePage from './pages/CareGuidePage';
+import { CARE_SECTIONS, getCareGuide } from './data/careGuides';
 import NotFoundPage from './pages/NotFoundPage';
 import PatientLoginPage from './pages/PatientLoginPage';
 import DoctorRegisterPage from './pages/DoctorRegisterPage';
@@ -124,6 +128,7 @@ function WebsiteApp() {
   const [bookingModalDoctor, setBookingModalDoctor] = useState(null);
   const [bookingConsultType, setBookingConsultType] = useState('online');
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
+  const [bookingCareGuide, setBookingCareGuide] = useState(null);
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
 
   const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
@@ -135,6 +140,9 @@ function WebsiteApp() {
 
   // Handlers
   const handleBookAppointment = (doctor, type = 'online') => {
+    const reference = location.pathname === '/consult-sexologist' ? location.state?.careGuide : null;
+    const guide = reference ? getCareGuide(reference.section, reference.slug) : null;
+    setBookingCareGuide(guide && doctor?.specialty === CARE_SECTIONS[guide.section].specialty ? guide : null);
     setBookingModalDoctor(doctor);
     setBookingConsultType(type || 'online');
     setIsBookingModalOpen(true);
@@ -277,6 +285,28 @@ function WebsiteApp() {
             element={<ArticlePage onBookAppointment={() => setIsScheduleModalOpen(true)} />}
           />
           <Route path="/ask-doctor" element={<AskDoctorPage user={user} />} />
+          <Route
+            path="/psychiatry"
+            element={
+              <PsychiatryPage
+                selectedCity={selectedCity}
+                onStartVideoConsult={handleStartVideoConsult}
+                onSelectSpecialty={setSelectedSpecialty}
+              />
+            }
+          />
+          <Route
+            path="/rehabilitation"
+            element={
+              <RehabilitationPage
+                selectedCity={selectedCity}
+                onStartVideoConsult={handleStartVideoConsult}
+                onSelectSpecialty={setSelectedSpecialty}
+              />
+            }
+          />
+          <Route path="/rehabilitation/:slug" element={<CareGuidePage section="rehabilitation" onSelectSpecialty={setSelectedSpecialty} />} />
+          <Route path="/psychiatry/:slug" element={<CareGuidePage section="psychiatry" onSelectSpecialty={setSelectedSpecialty} />} />
           <Route path="/privacy-standards" element={<PrivacyStandardsPage />} />
           <Route path="/for-sexologists" element={<ForSexologistsPage onOpenDoctorOnboarding={() => setIsDoctorOnboardingOpen(true)} />} />
           <Route path="/about" element={<AboutPage />} />
@@ -462,6 +492,7 @@ function WebsiteApp() {
         isOpen={isBookingModalOpen}
         onClose={() => setIsBookingModalOpen(false)}
         doctor={bookingModalDoctor}
+        careGuideTitle={bookingCareGuide?.title}
         consultationType={bookingConsultType}
         onBookingSuccess={handleBookingSuccess}
       />

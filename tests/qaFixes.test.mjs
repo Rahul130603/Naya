@@ -23,7 +23,7 @@ test('NotFoundPage renders semantic h1 and navigation links', () => {
 
 test('Navbar city dropdown closes on Escape, exposes aria-expanded, and guards user.name', () => {
   const navbar = read('src/components/Navbar.jsx');
-  assert.match(navbar, /if \(mobileMenuOpen \|\| cityDropdownOpen\) window\.addEventListener\('keydown'/);
+  assert.match(navbar, /if \(mobileMenuOpen \|\| cityDropdownOpen(?: \|\| mindDropdownOpen)?\) window\.addEventListener\('keydown'/);
   assert.match(navbar, /setCityDropdownOpen\(false\)/);
   assert.match(navbar, /aria-expanded=\{cityDropdownOpen\}/);
   assert.doesNotMatch(navbar, /\{user\.name\.charAt\(0\)\}/);

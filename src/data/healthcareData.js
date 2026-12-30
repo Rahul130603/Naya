@@ -64,6 +64,24 @@ export const SPECIALTIES = [
     doctorCount: 65,
     color: 'from-cyan-500/10 to-sky-500/10',
     border: 'border-cyan-200'
+  },
+  {
+    id: 'psychiatrist',
+    name: 'Psychiatrist',
+    icon: 'Brain',
+    desc: 'Anxiety, depression, sleep disorders, SSRI side-effects & clinical mental health',
+    doctorCount: 80,
+    color: 'from-indigo-500/10 to-blue-500/10',
+    border: 'border-indigo-200'
+  },
+  {
+    id: 'rehabilitation',
+    name: 'Rehabilitation Specialist',
+    icon: 'RefreshCw',
+    desc: 'Pelvic recovery, habit & digital detox rehab, post-procedure & vitality rebuild',
+    doctorCount: 55,
+    color: 'from-emerald-500/10 to-cyan-500/10',
+    border: 'border-emerald-200'
   }
 ];
 
@@ -76,6 +94,11 @@ export const SYMPTOMS_LIST = [
   { id: 'anxiety', name: 'Performance Anxiety & Stress', specialty: 'Psychologist & Sex Therapist', query: 'performance anxiety' },
   { id: 'sti-doubt', name: 'Unprotected Sex / STI Screening', specialty: 'Venereologist / STI Specialist', query: 'sti screening' },
   { id: 'delayed', name: 'Delayed Ejaculation / No Climax', specialty: 'Clinical Sexologist', query: 'climax difficulty' },
+  { id: 'panic-anxiety', name: 'Depression, Panic & Mood Swings', specialty: 'Psychiatrist', query: 'psychiatrist depression anxiety' },
+  { id: 'ssri-libido', name: 'Low Libido from Medicines (SSRI)', specialty: 'Psychiatrist', query: 'ssri medication libido' },
+  { id: 'sleep-stress', name: 'Chronic Stress & Sleep Disorders', specialty: 'Psychiatrist', query: 'sleep stress insomnia' },
+  { id: 'habit-rehab', name: 'Porn / Compulsive Habit Recovery', specialty: 'Rehabilitation Specialist', query: 'rehabilitation addiction habit' },
+  { id: 'post-rehab', name: 'Post-Procedure & Pelvic Recovery', specialty: 'Rehabilitation Specialist', query: 'rehab pelvic recovery' },
 ];
 
 export const DOCTORS = [
@@ -197,6 +220,102 @@ export const DOCTORS = [
     slots: {
       today: ['02:00 PM', '03:30 PM', '05:00 PM', '06:30 PM'],
       tomorrow: ['11:00 AM', '12:30 PM', '04:00 PM', '06:00 PM'],
+    }
+  },
+  {
+    id: 'dr-karthikeyan-sundaram',
+    name: 'Dr. Karthikeyan Sundaram',
+    degree: 'MBBS, MD - Psychiatry (NIMHANS), Fellowship in Consultation-Liaison Psychiatry',
+    specialty: 'Psychiatrist',
+    experience: 14,
+    rating: 98,
+    reviewsCount: 310,
+    city: 'Chennai',
+    area: 'Adyar',
+    clinicName: 'Nayacura Mind & Intimate Health Center',
+    clinicAddress: '27, Lattice Bridge Road, Adyar, Chennai',
+    fee: 900,
+    videoFee: 699,
+    photo: '/doctors/dr-karthikeyan-sundaram.webp',
+    languages: ['Tamil', 'English'],
+    about: 'Senior MD Psychiatrist specializing in performance anxiety, depression, sleep disorders, and SSRI-related sexual side-effects with confidential evidence-based treatment plans.',
+    services: ['Anxiety & Panic Treatment', 'Depression & Mood Management', 'SSRI-Induced Libido Review', 'Sleep Disorder & Stress Care'],
+    availableToday: true,
+    slots: {
+      today: ['11:00 AM', '01:00 PM', '05:00 PM', '07:00 PM'],
+      tomorrow: ['10:30 AM', '12:00 PM', '04:00 PM', '06:30 PM'],
+    }
+  },
+  {
+    id: 'dr-ananya-raghavan',
+    name: 'Dr. Ananya Raghavan',
+    degree: 'MBBS, MD - Psychiatry, Diploma in Psychosexual & Women’s Mental Health',
+    specialty: 'Psychiatrist',
+    experience: 11,
+    rating: 99,
+    reviewsCount: 245,
+    city: 'Chennai',
+    area: 'Alwarpet',
+    clinicName: 'Serene Mind & Wellness Clinic',
+    clinicAddress: '14, TTK Road, Alwarpet, Chennai',
+    fee: 850,
+    videoFee: 650,
+    photo: '/doctors/dr-ananya-raghavan.webp',
+    languages: ['Tamil', 'English', 'Hindi'],
+    about: 'Compassionate psychiatrist focusing on stress, OCD, intrusive thoughts, relationship burnout, and women’s hormonal mood balance in a completely judgment-free setting.',
+    services: ['Intrusive Thoughts & OCD Care', 'Women’s Mental & Hormonal Health', 'Chronic Stress & Burnout Plans', 'Safe Non-Controlled Prescriptions'],
+    availableToday: true,
+    slots: {
+      today: ['12:00 PM', '03:00 PM', '06:00 PM'],
+      tomorrow: ['10:00 AM', '11:30 AM', '04:30 PM', '07:00 PM'],
+    }
+  },
+  {
+    id: 'dr-vigneshwaran-nair',
+    name: 'Dr. Vigneshwaran Nair',
+    degree: 'MBBS, MD - PMR (Physical Medicine & Rehabilitation), Certified Habit Recovery Specialist',
+    specialty: 'Rehabilitation Specialist',
+    experience: 12,
+    rating: 98,
+    reviewsCount: 195,
+    city: 'Chennai',
+    area: 'Velachery',
+    clinicName: 'Nayacura Recovery & Rehab Studio',
+    clinicAddress: '42, 100 Feet Bypass Road, Velachery, Chennai',
+    fee: 850,
+    videoFee: 649,
+    photo: '/doctors/dr-vigneshwaran-nair.webp',
+    languages: ['Tamil', 'English', 'Malayalam'],
+    about: 'Leads structured 4-week and 8-week recovery programs for compulsive habit & digital detox rehabilitation, sleep/vitality rebuild, and post-procedure intimate recovery.',
+    services: ['8-Week Habit & Digital Detox Rehab', 'Stress & Vitality Rebuild Plan', 'Post-Procedure Recovery Guidance', 'Weekly Check-In & Relapse Prevention'],
+    availableToday: true,
+    slots: {
+      today: ['10:30 AM', '02:30 PM', '05:30 PM', '07:30 PM'],
+      tomorrow: ['09:30 AM', '11:30 AM', '03:30 PM', '06:00 PM'],
+    }
+  },
+  {
+    id: 'dr-priyadharshini-balaji',
+    name: 'Dr. Priyadharshini Balaji',
+    degree: 'MPT (Pelvic Floor Rehabilitation), Fellowship in Women’s & Sexual Health Rehab',
+    specialty: 'Rehabilitation Specialist',
+    experience: 9,
+    rating: 99,
+    reviewsCount: 170,
+    city: 'Chennai',
+    area: 'Mylapore',
+    clinicName: 'Cura Pelvic & Functional Rehab Center',
+    clinicAddress: '8, Luz Church Road, Mylapore, Chennai',
+    fee: 750,
+    videoFee: 599,
+    photo: '/doctors/dr-priyadharshini-balaji.webp',
+    languages: ['Tamil', 'English'],
+    about: 'Specializes in non-invasive pelvic floor rehabilitation for vaginismus, painful intimacy, premature ejaculation control training, and postpartum sexual wellness recovery.',
+    services: ['4-Week Pelvic Floor Recovery Plan', 'Vaginismus Relaxation & Drills', 'PE Control & Breathing Rehab', 'Postpartum Intimacy Rehabilitation'],
+    availableToday: false,
+    slots: {
+      today: [],
+      tomorrow: ['10:00 AM', '12:00 PM', '03:00 PM', '05:00 PM', '06:30 PM'],
     }
   }
 ];

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { CONDITIONS_DATA } from '../data/conditionsData';
+import { getCareGuide } from '../data/careGuides';
 
 const SITE_NAME = 'Nayacura';
 const DEFAULT_IMAGE = '/og/nayacura-og.png';
@@ -51,6 +52,18 @@ const PUBLIC_ROUTES = {
     description:
       'Post your sexual and intimate health doubts anonymously and receive clear, judgement-free answers from verified Nayacura sexologists.',
     breadcrumb: 'Ask a Doctor',
+  },
+  '/psychiatry': {
+    title: 'Confidential Psychiatry Care Online — Anxiety, Mood & Sleep',
+    description:
+      'Speak privately with verified MD Psychiatrists for performance anxiety, depression, sleep disorders, and SSRI-related intimacy concerns via video or audio.',
+    breadcrumb: 'Psychiatry Care',
+  },
+  '/rehabilitation': {
+    title: 'Rehabilitation Care — Understand Your Concern & Explore Recovery Support',
+    description:
+      'Explore guides for pelvic pain, physical recovery, habits, stress and sleep. Understand assessment, care options and follow-up before choosing a rehabilitation specialist.',
+    breadcrumb: 'Rehabilitation Programs',
   },
   '/for-sexologists': {
     title: 'For Sexologists — Join Our Verified Clinician Network',
@@ -134,6 +147,15 @@ function setPageJsonLd(data) {
 }
 
 function resolveSeo(pathname) {
+  const guideMatch = /^\/(rehabilitation|psychiatry)\/([^/]+)\/?$/.exec(pathname);
+  const guide = guideMatch ? getCareGuide(guideMatch[1], guideMatch[2]) : null;
+  if (guide) {
+    return {
+      title: `${guide.title} — Care Approach & Your First Session`,
+      description: guide.summary,
+      breadcrumb: guide.title,
+    };
+  }
   if (pathname.startsWith('/condition/')) {
     const slug = pathname.replace('/condition/', '').replace(/\/+$/, '');
     const condition = CONDITIONS_DATA[slug];

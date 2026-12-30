@@ -8,12 +8,13 @@ import {
   BriefcaseMedical, 
   ShoppingBag, 
   ShieldCheck, 
-  CalendarCheck, 
   Lock, 
   Menu, 
   X,
   LogOut,
-  MessageCircleQuestion
+  MessageCircleQuestion,
+  Brain,
+  RefreshCw
 } from 'lucide-react';
 import { CITIES } from '../data/healthcareData';
 import MagneticButton from './ui/MagneticButton';
@@ -48,7 +49,7 @@ export default function Navbar({
       path: '/consult-sexologist',
       icon: Stethoscope,
       line1: 'Consult',
-      line2: 'Sexologist',
+      line2: 'Doctors',
     },
     {
       path: '/lab-tests',
@@ -61,6 +62,18 @@ export default function Navbar({
       icon: BriefcaseMedical,
       line1: 'Intimate',
       line2: 'Procedures',
+    },
+    {
+      path: '/psychiatry',
+      icon: Brain,
+      line1: 'Psychiatry',
+      line2: 'Care',
+    },
+    {
+      path: '/rehabilitation',
+      icon: RefreshCw,
+      line1: 'Rehab',
+      line2: 'Programs',
     },
     {
       path: '/wellness-store',
@@ -213,15 +226,6 @@ export default function Navbar({
               )}
             </div>
 
-            {/* My Bookings Pill */}
-            <button
-              onClick={onOpenAppointmentsModal}
-              className="flex items-center space-x-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-white px-3 2xl:px-3.5 py-2 text-xs font-semibold text-slate-800 hover:border-slate-300 hover:bg-slate-50 transition shadow-sm"
-            >
-              <CalendarCheck className="h-3.5 w-3.5 text-[#0B3B82]" />
-              <span>My Bookings</span>
-            </button>
-
             {/* Naya AI Direct Header Pill */}
             <Link
               to="/ai"
@@ -343,16 +347,6 @@ export default function Navbar({
               <span>Launch Naya AI Chat</span>
               <span className="px-1.5 py-0.2 rounded bg-white/20 text-[10px] font-black uppercase">AI</span>
             </Link>
-            <button
-              onClick={() => {
-                onOpenAppointmentsModal();
-                setMobileMenuOpen(false);
-              }}
-              className="flex items-center justify-center space-x-2 w-full py-2.5 rounded-xl border border-slate-200 font-semibold text-sm text-slate-700"
-            >
-              <CalendarCheck className="w-4 h-4 text-[#0B3B82]" />
-              <span>My Bookings</span>
-            </button>
             {user ? (
               <div className="flex items-center justify-between p-3 rounded-xl bg-emerald-50 border border-emerald-200">
                 <Link

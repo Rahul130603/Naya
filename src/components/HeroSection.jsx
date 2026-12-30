@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { 
   Search, 
   MapPin, 
@@ -10,7 +11,9 @@ import {
   TrendingUp,
   Lock,
   CalendarDays,
-  LayoutGrid
+  LayoutGrid,
+  Brain,
+  RefreshCw
 } from 'lucide-react';
 import SpotlightCard from './ui/SpotlightCard';
 import AnimatedCounter from './ui/AnimatedCounter';
@@ -549,6 +552,69 @@ export default function HeroSection({
             </div>
           </SpotlightCard>
 
+        </div>
+
+        {/* Dedicated Mind & Rehabilitation Highlight Row */}
+        <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-5">
+          <Link to="/psychiatry" className="block">
+            <SpotlightCard
+              spotlightColor="rgba(11, 59, 130, 0.16)"
+              borderColor="hover:border-brand-navy/40"
+              className="group cursor-pointer p-6 hover:-translate-y-1 transition-all h-full"
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-start gap-4">
+                  <div className="w-12 h-12 shrink-0 rounded-2xl bg-blue-50 text-brand-navy flex items-center justify-center shadow-inner group-hover:bg-brand-navy group-hover:text-white transition duration-300">
+                    <Brain className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-lg font-bold text-brand-navy">Psychiatry &amp; Mind Care</h3>
+                      <span className="rounded-full bg-blue-100/80 px-2.5 py-0.5 text-[10px] font-extrabold text-brand-navy uppercase tracking-wide">
+                        New
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-slate-500 font-medium">
+                      Consult NMC-verified MD Psychiatrists for anxiety, depression, sleep disorders, and SSRI-related intimacy concerns.
+                    </p>
+                  </div>
+                </div>
+                <span className="text-xs font-bold text-brand-navy whitespace-nowrap flex items-center gap-1 group-hover:translate-x-1 transition">
+                  Explore Psychiatry →
+                </span>
+              </div>
+            </SpotlightCard>
+          </Link>
+
+          <Link to="/rehabilitation" className="block">
+            <SpotlightCard
+              spotlightColor="rgba(22, 163, 74, 0.16)"
+              borderColor="hover:border-brand-green/40"
+              className="group cursor-pointer p-6 hover:-translate-y-1 transition-all h-full"
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-start gap-4">
+                  <div className="w-12 h-12 shrink-0 rounded-2xl bg-emerald-50 text-brand-green flex items-center justify-center shadow-inner group-hover:bg-brand-green group-hover:text-white transition duration-300">
+                    <RefreshCw className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-lg font-bold text-brand-navy">Rehabilitation Programs</h3>
+                      <span className="rounded-full bg-emerald-100/80 px-2.5 py-0.5 text-[10px] font-extrabold text-brand-green-dark uppercase tracking-wide">
+                        4–8 Weeks
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-slate-500 font-medium">
+                      Structured recovery plans for pelvic floor health, habit &amp; digital detox, stress, and vitality rebuild.
+                    </p>
+                  </div>
+                </div>
+                <span className="text-xs font-bold text-brand-green whitespace-nowrap flex items-center gap-1 group-hover:translate-x-1 transition">
+                  View Programs →
+                </span>
+              </div>
+            </SpotlightCard>
+          </Link>
         </div>
 
         {/* Live Trust Metrics Bar */}

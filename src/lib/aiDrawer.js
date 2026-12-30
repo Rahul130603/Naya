@@ -86,6 +86,48 @@ const ROUTE_CONTEXTS = [
     },
   },
   {
+    match: (path) => path.startsWith('/psychiatry'),
+    badge: 'Psychiatry Guide',
+    prompts: {
+      en: [
+        'What is the difference between a psychiatrist and a psychologist?',
+        'Can anxiety or depression medicines affect libido?',
+        'How private is an online psychiatry consultation?',
+      ],
+      ta: [
+        'மனநல மருத்துவர் மற்றும் ஆலோசகருக்கு என்ன வித்தியாசம்?',
+        'மன அழுத்த மாத்திரைகள் பாலியல் ஆசையை பாதிக்குமா?',
+        'ஆன்லைன் மனநல ஆலோசனை எவ்வளவு ரகசியமானது?',
+      ],
+      tanglish: [
+        'Psychiatrist-kum psychologist-kum enna difference?',
+        'Anxiety/depression tablets libido-ai affect pannuma?',
+        'Online psychiatry consultation evlo private-a irukkum?',
+      ],
+    },
+  },
+  {
+    match: (path) => path.startsWith('/rehabilitation'),
+    badge: 'Recovery Guide',
+    prompts: {
+      en: [
+        'Which rehabilitation program fits my concern?',
+        'How do weekly check-ins work in the 4-week plan?',
+        'Are habit recovery sessions completely confidential?',
+      ],
+      ta: [
+        'என் பிரச்சனைக்கு எந்த மறுவாழ்வு திட்டம் சரியானது?',
+        '4 வார திட்டத்தில் வாராந்திர ஆலோசனை எப்படி நடக்கும்?',
+        'மறுவாழ்வு அமர்வுகள் ரகசியமாக இருக்குமா?',
+      ],
+      tanglish: [
+        'En problem-ku entha rehabilitation program best?',
+        '4-week plan-la weekly check-ins eppadi nadakkum?',
+        'Habit recovery sessions 100% private-a irukkuma?',
+      ],
+    },
+  },
+  {
     match: (path) => path.startsWith('/intimate-procedures'),
     badge: 'Procedure Guidance',
     prompts: {

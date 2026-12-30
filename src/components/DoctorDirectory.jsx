@@ -30,6 +30,8 @@ const matchesSpecialty = (docSpecialty = '', filterSpecialty = '') => {
     'psychologist & sex therapist': ['psychosexual', 'sex therap', 'psycholog'],
     'venereologist / sti specialist': ['sti', 'venereolog', 'std'],
     'pelvic floor physiotherapist': ['pelvic'],
+    'psychiatrist': ['psychiatr', 'mental health'],
+    'rehabilitation specialist': ['rehab', 'recovery', 'addiction'],
   };
   return (aliases[target] || []).some((token) => doc.includes(token));
 };
@@ -92,7 +94,7 @@ export default function DoctorDirectory({
     } else {
       nextParams.set('specialty', nextSpecialty);
     }
-    setSearchParams(nextParams, { replace: true });
+    setSearchParams(nextParams, { replace: true, state: null });
   };
 
   // Approved clinicians live in the local registry & shared backend registry.
