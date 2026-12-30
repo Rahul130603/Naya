@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlertTriangle,
   ArrowRight,
   Brain,
   CheckCircle2,
@@ -431,19 +430,6 @@ export default function PsychiatryPage({ selectedCity, onStartVideoConsult, onSe
               <h3 className="text-sm font-bold">Check Specialist Credentials</h3>
               <p className="mt-1 text-xs text-blue-100">
                 Review each clinician’s qualifications and professional registration. Psychiatrists and psychologists have different training and roles.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* India Telepsychiatry Safety & Crisis Notice */}
-        <div className="rounded-3xl border border-amber-200 bg-amber-50 p-5 sm:p-6">
-          <div className="flex items-start gap-3">
-            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
-            <div className="text-xs leading-relaxed text-amber-950 sm:text-sm">
-              <p className="font-bold">Telepsychiatry &amp; Emergency Support Notice</p>
-              <p className="mt-1">
-                Online care has limits. Your clinician will advise whether an in-person assessment is needed and which treatments can be offered remotely. Routine appointments are not an emergency service. If you need urgent medical help or are in immediate danger, contact local emergency services or visit the nearest emergency department.
               </p>
             </div>
           </div>
