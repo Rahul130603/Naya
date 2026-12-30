@@ -53,6 +53,8 @@ function WebsiteApp() {
   const location = useLocation();
   usePageSeo(location.pathname);
   const isDashboard = location.pathname.includes('dashboard');
+  const isStoreLogin = location.pathname === '/store-login';
+  const hideChrome = isDashboard || isStoreLogin;
   const isAuthPage = /^\/(login|patient-login|doctor-login|admin-login|store-login|doctor-register|doctor\/register|forgot-password|reset-password|verify-email)/.test(location.pathname);
   const showMobileTabBar = !isDashboard && !isAuthPage;
   const [selectedCity, setSelectedCity] = useState('Chennai');
@@ -188,7 +190,7 @@ function WebsiteApp() {
           Skip to main content
         </a>
       )}
-      {!isDashboard && (
+      {!hideChrome && (
         <Navbar
           selectedCity={selectedCity}
           setSelectedCity={setSelectedCity}
@@ -502,7 +504,7 @@ function WebsiteApp() {
       </main>
 
       {/* Footer with full page links */}
-      {!isDashboard && <Footer onOpenDoctorOnboarding={() => setIsDoctorOnboardingOpen(true)} />}
+      {!hideChrome && <Footer onOpenDoctorOnboarding={() => setIsDoctorOnboardingOpen(true)} />}
 
       {showMobileTabBar && <MobileTabBar user={user} onBook={() => setIsScheduleModalOpen(true)} />}
 
@@ -554,7 +556,7 @@ function WebsiteApp() {
       />
 
       {/* Global Floating Naya AI Companion Launcher */}
-      {!isDashboard && <FloatingAiChatButton />}
+      {!hideChrome && <FloatingAiChatButton />}
 
     </div>
   );
