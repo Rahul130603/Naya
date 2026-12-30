@@ -53,8 +53,7 @@ function WebsiteApp() {
   const location = useLocation();
   usePageSeo(location.pathname);
   const isDashboard = location.pathname.includes('dashboard');
-  const isStoreLogin = location.pathname === '/store-login';
-  const hideChrome = isDashboard || isStoreLogin;
+  const hideChrome = isDashboard;
   const isAuthPage = /^\/(login|patient-login|doctor-login|admin-login|store-login|doctor-register|doctor\/register|forgot-password|reset-password|verify-email)/.test(location.pathname);
   const showMobileTabBar = !isDashboard && !isAuthPage;
   const [selectedCity, setSelectedCity] = useState('Chennai');
@@ -428,9 +427,11 @@ function WebsiteApp() {
           <Route
             path="/store-login"
             element={
-              <StoreLoginPage
+              <PatientLoginPage
+                initialRole="store"
                 onLoginSuccess={handleLoginSuccess}
                 currentUser={user}
+                onLogout={handleLogout}
               />
             }
           />

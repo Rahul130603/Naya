@@ -26,6 +26,7 @@ import {
   RefreshCw, 
   UserCheck, 
   Package, 
+  Boxes,
   Stethoscope, 
   LogOut,
   FileText,
@@ -37,11 +38,12 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Role: 'patient' | 'doctor' | 'admin'
+  // Role: 'patient' | 'doctor' | 'admin' | 'store'
   const [selectedRole, setSelectedRole] = useState(() => {
     if (initialRole) return initialRole;
     if (location.pathname.includes('doctor')) return 'doctor';
     if (location.pathname.includes('admin')) return 'admin';
+    if (location.pathname.includes('store')) return 'store';
     return 'patient';
   });
 
@@ -68,6 +70,7 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
   useEffect(() => {
     if (location.pathname.includes('doctor')) setSelectedRole('doctor');
     else if (location.pathname.includes('admin')) setSelectedRole('admin');
+    else if (location.pathname.includes('store')) setSelectedRole('store');
   }, [location.pathname]);
 
   // Role details configuration
@@ -104,6 +107,17 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
       rightBadge: 'HIPAA & ISO 27001 Audited',
       rightTitle: 'Operations & Compliance Engine',
       rightSubtitle: 'Oversee verified clinician onboarding, live courier AWB dispatch, tamper-proof packaging logs, and end-to-end data encryption.'
+    },
+    store: {
+      badge: 'Authorized Store Console Staff',
+      badgeIcon: Boxes,
+      badgeColor: 'text-[#15803D] bg-emerald-50 border-emerald-200',
+      title: 'Store Console Sign In',
+      subtitle: 'Sign in with your Admin-issued staff credentials to manage Wellness Store products, stock availability, and order fulfillment.',
+      redirectPath: '/store-dashboard',
+      rightBadge: 'Dedicated Store Operations',
+      rightTitle: 'Wellness Store Operations Hub',
+      rightSubtitle: 'Keep catalog stock accurate and fulfill plain-box orders quickly — completely separated from patient medical records.'
     }
   };
 
@@ -212,6 +226,25 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
       return;
     }
 
+    if (selectedRole === 'store') {
+      try {
+        const result = await api('/auth/login', {
+          method: 'POST',
+          body: { email: email.trim().toLowerCase(), password, role: 'STORE_MANAGER' },
+        });
+        setIsLoading(false);
+        completeLogin(
+          { ...result.user, role: String(result.user?.role || 'store_manager').toLowerCase() },
+          '/store-dashboard',
+        );
+        return;
+      } catch (err) {
+        setIsLoading(false);
+        setEmailError(err?.message || GENERIC_LOGIN_ERROR);
+        return;
+      }
+    }
+
     const adminResult = await loginAdminConsole({
       email,
       password,
@@ -249,9 +282,9 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
           <span className="text-[#0B3B82] font-bold capitalize">{selectedRole} Sign In</span>
         </nav>
 
-        {/* ROLE SELECTOR TABS (Patient | Doctor | Admin) */}
+        {/* ROLE SELECTOR TABS (Patient | Doctor | Admin | Store Console) */}
         <div className="flex justify-center mb-8">
-          <div className="inline-flex p-1.5 rounded-2xl bg-slate-200/80 border border-slate-300/70 shadow-xs max-w-md w-full">
+          <div className="inline-flex p-1.5 rounded-2xl bg-slate-200/80 border border-slate-300/70 shadow-xs max-w-xl w-full">
             <button
               type="button"
               onClick={() => { setSelectedRole('patient'); setEmailError(''); setLoginSuccessMessage(null); }}
@@ -290,6 +323,19 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
               <ShieldCheck className="h-4 w-4 text-blue-600" />
               <span>Admin</span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => { setSelectedRole('store'); setEmailError(''); setLoginSuccessMessage(null); }}
+              className={`flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all whitespace-nowrap ${
+                selectedRole === 'store'
+                  ? 'bg-white text-[#0B3B82] shadow-sm'
+                  : 'text-slate-600 hover:text-[#0B3B82]'
+              }`}
+            >
+              <Boxes className="h-4 w-4 text-[#16A34A]" />
+              <span>Store Console</span>
+            </button>
           </div>
         </div>
 
@@ -305,10 +351,10 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
             </p>
             <div className="mt-6 flex flex-col sm:flex-row gap-3 justify-center">
               <Link 
-                to={currentUser.role === 'doctor' ? '/doctor-dashboard' : currentUser.role === 'admin' ? '/admin-dashboard' : '/patient-dashboard'} 
+                to={currentUser.role === 'doctor' ? '/doctor-dashboard' : currentUser.role === 'admin' ? '/admin-dashboard' : currentUser.role === 'store_manager' ? '/store-dashboard' : '/patient-dashboard'} 
                 className="inline-flex items-center justify-center gap-2 rounded-full bg-[#0B3B82] px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-[#072658] transition"
               >
-                Go to {currentUser.role === 'doctor' ? 'Doctor' : currentUser.role === 'admin' ? 'Admin' : 'Patient'} Dashboard →
+                Go to {currentUser.role === 'doctor' ? 'Doctor' : currentUser.role === 'admin' ? 'Admin' : currentUser.role === 'store_manager' ? 'Store Console' : 'Patient'} Dashboard →
               </Link>
               <button 
                 type="button" 
@@ -329,6 +375,7 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
               <div className={`h-1.5 w-full bg-gradient-to-r ${
                 selectedRole === 'doctor' ? 'from-[#0B3B82] via-purple-600 to-[#16A34A]' :
                 selectedRole === 'admin' ? 'from-blue-700 via-indigo-600 to-[#0B3B82]' :
+                selectedRole === 'store' ? 'from-[#16A34A] via-emerald-500 to-[#0B3B82]' :
                 'from-[#0B3B82] via-[#16A34A] to-[#0B3B82]'
               }`} />
 
@@ -587,7 +634,7 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
                     <form onSubmit={handleEmailLogin} className="space-y-4">
                       <div>
                         <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
-                          {selectedRole === 'admin' ? 'Administrator Email' : selectedRole === 'doctor' ? 'Doctor Email or ID' : 'Email Address'}
+                          {selectedRole === 'admin' ? 'Administrator Email' : selectedRole === 'doctor' ? 'Doctor Email or ID' : selectedRole === 'store' ? 'Store Staff Email' : 'Email Address'}
                         </label>
                         <div className="relative">
                           <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
@@ -598,7 +645,9 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
                                 ? 'Enter your administrator email'
                                 : selectedRole === 'doctor'
                                   ? 'Email address or Doctor ID'
-                                  : 'you@example.com'
+                                  : selectedRole === 'store'
+                                    ? 'store@nayacura.com'
+                                    : 'you@example.com'
                             }
                             value={email}
                             onChange={(e) => {
@@ -805,6 +854,42 @@ export default function PatientLoginPage({ onLoginSuccess, currentUser, onLogout
                             <h3 className="text-xs font-bold text-[#0B3B82]">Plain-Box Logistics & Courier AWB Dispatch</h3>
                             <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
                               Track 100% plain corrugated box compliance and Blue Dart API fulfillment in real time.
+                            </p>
+                          </div>
+                        </div>
+                      </>
+                    ) : selectedRole === 'store' ? (
+                      <>
+                        <div className="flex items-start gap-3.5 p-3 rounded-2xl bg-white/80 border border-emerald-100 shadow-xs">
+                          <div className="w-9 h-9 rounded-xl bg-emerald-100/80 text-[#16A34A] flex items-center justify-center shrink-0">
+                            <Package className="h-5 w-5" />
+                          </div>
+                          <div>
+                            <h3 className="text-xs font-bold text-[#0B3B82]">Orders & Discreet Dispatch</h3>
+                            <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
+                              Confirm incoming customer orders, update packing status, and enter courier tracking numbers.
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-start gap-3.5 p-3 rounded-2xl bg-white/80 border border-emerald-100 shadow-xs">
+                          <div className="w-9 h-9 rounded-xl bg-blue-100/80 text-[#0B3B82] flex items-center justify-center shrink-0">
+                            <Boxes className="h-5 w-5" />
+                          </div>
+                          <div>
+                            <h3 className="text-xs font-bold text-[#0B3B82]">Product Catalog & Stock Updates</h3>
+                            <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
+                              Add new wellness products, update pricing, and toggle In-Stock or Out-of-Stock live.
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-start gap-3.5 p-3 rounded-2xl bg-white/80 border border-emerald-100 shadow-xs">
+                          <div className="w-9 h-9 rounded-xl bg-amber-100/80 text-amber-700 flex items-center justify-center shrink-0">
+                            <ShieldCheck className="h-5 w-5" />
+                          </div>
+                          <div>
+                            <h3 className="text-xs font-bold text-[#0B3B82]">Isolated Store Access</h3>
+                            <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
+                              Store Console accounts are managed by Admin with zero access to patient medical records or doctors.
                             </p>
                           </div>
                         </div>
