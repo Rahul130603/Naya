@@ -283,25 +283,48 @@ doctorRouter.put(
       startMinute: number;
       endMinute: number;
       mode: string;
+      slotMinutes?: number;
     }[];
-    for (const window of windows) {
+    const normalized = windows.map((window) => ({
+      ...window,
+      slotMinutes: window.slotMinutes === 60 ? 60 : 30,
+    }));
+    for (const window of normalized) {
       if (window.endMinute <= window.startMinute) {
         throw new ValidationError({
           windows: ['Each availability window must end after it starts.'],
         });
       }
+      if (window.endMinute - window.startMinute < window.slotMinutes) {
+        throw new ValidationError({
+          windows: [`Each window must be at least ${window.slotMinutes} minutes long.`],
+        });
+      }
+    }
+    for (let i = 0; i < normalized.length; i += 1) {
+      for (let j = i + 1; j < normalized.length; j += 1) {
+        const a = normalized[i];
+        const b = normalized[j];
+        if (a.weekday !== b.weekday) continue;
+        const modesConflict = a.mode === 'BOTH' || b.mode === 'BOTH' || a.mode === b.mode;
+        if (modesConflict && a.startMinute < b.endMinute && b.startMinute < a.endMinute) {
+          throw new ValidationError({
+            windows: ['Availability windows on the same day and consultation mode cannot overlap.'],
+          });
+        }
+      }
     }
     await prisma.$transaction(async (tx) => {
       await tx.doctorAvailability.deleteMany({ where: { doctorId: doctor.id } });
-      if (windows.length) {
+      if (normalized.length) {
         await tx.doctorAvailability.createMany({
-          data: windows.map((window) => ({
+          data: normalized.map((window) => ({
             doctorId: doctor.id,
             weekday: window.weekday,
             startMinute: window.startMinute,
             endMinute: window.endMinute,
             mode: window.mode,
-            slotMinutes: 30,
+            slotMinutes: window.slotMinutes,
             active: true,
           })),
         });
@@ -312,9 +335,9 @@ doctorRouter.put(
       action: 'AVAILABILITY_UPDATED',
       entityType: 'DoctorProfile',
       entityId: doctor.id,
-      metadata: { windows: windows.length },
+      metadata: { windows: normalized.length },
     });
-    res.json({ message: 'Availability updated.', count: windows.length });
+    res.json({ message: 'Availability updated.', count: normalized.length });
   }),
 );
 

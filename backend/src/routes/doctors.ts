@@ -64,6 +64,7 @@ doctorsRouter.get(
       minExperience?: number;
       maxFee?: number;
       availability?: string;
+      bookable?: string;
       search?: string;
       sort?: string;
       page: number;
@@ -74,6 +75,7 @@ doctorsRouter.get(
       verified: true,
       status: 'VERIFIED',
       user: { deletedAt: null },
+      ...(query.bookable === 'true' ? { isDemo: false } : {}),
       ...(query.gender ? { gender: query.gender } : {}),
       ...(query.mode === 'ONLINE'
         ? { onlineEnabled: true }
@@ -140,13 +142,16 @@ doctorsRouter.get(
     const start = (query.page - 1) * query.limit;
     const pageItems = filtered.slice(start, start + query.limit);
 
+    if (query.bookable === 'true') {
+      res.set('Cache-Control', 'no-store');
+    }
     res.json({
       doctors: pageItems.map((item) => serializeDoctor(item.doctor, item.nextAvailable)),
       total,
       page: query.page,
       limit: query.limit,
       hasMore: start + pageItems.length < total,
-      demo: true,
+      demo: query.bookable === 'true' ? false : true,
     });
   }),
 );
@@ -156,11 +161,43 @@ doctorsRouter.get(
   validate(availabilityQuerySchema, 'query'),
   asyncHandler(async (req, res) => {
     const doctor = await prisma.doctorProfile.findFirst({
-      where: { slug: req.params.slug, verified: true, status: 'VERIFIED' },
-      include: { availabilities: { where: { active: true } } },
+      where: {
+        OR: [{ slug: req.params.slug }, { id: req.params.slug }],
+        verified: true,
+        status: 'VERIFIED',
+        user: { deletedAt: null },
+      },
+      include: {
+        user: { select: { name: true } },
+        availabilities: { where: { active: true } },
+        specializations: { include: { specialization: true } },
+      },
     });
     if (!doctor) throw new NotFoundError('This specialist profile is not available.');
     const mode = req.query.mode as 'ONLINE' | 'IN_PERSON';
+    if (doctor.isDemo) {
+      res.set('Cache-Control', 'no-store');
+      res.json({
+        days: [],
+        bookable: false,
+        reason: 'Demo clinician profiles cannot accept bookings or payments.',
+        timezone: doctor.timezone,
+        mode,
+        doctor: {
+          id: doctor.id,
+          slug: doctor.slug,
+          name: doctor.user.name,
+          title: doctor.title,
+          photoUrl: doctor.photoUrl,
+          feePaise: doctor.feePaise,
+          onlineEnabled: doctor.onlineEnabled,
+          inPersonEnabled: doctor.inPersonEnabled,
+          timezone: doctor.timezone,
+          isDemo: true,
+        },
+      });
+      return;
+    }
     if (mode === 'ONLINE' && !doctor.onlineEnabled) {
       throw new ValidationError({ mode: ['This clinician does not offer video consultations.'] });
     }
@@ -171,9 +208,21 @@ doctorsRouter.get(
     res.set('Cache-Control', 'no-store');
     res.json({
       days,
+      bookable: true,
       timezone: doctor.timezone,
       mode,
-      doctor: { id: doctor.id, slug: doctor.slug, timezone: doctor.timezone },
+      doctor: {
+        id: doctor.id,
+        slug: doctor.slug,
+        name: doctor.user.name,
+        title: doctor.title,
+        photoUrl: doctor.photoUrl,
+        feePaise: doctor.feePaise,
+        onlineEnabled: doctor.onlineEnabled,
+        inPersonEnabled: doctor.inPersonEnabled,
+        timezone: doctor.timezone,
+        isDemo: false,
+      },
     });
   }),
 );

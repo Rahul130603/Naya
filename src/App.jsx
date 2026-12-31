@@ -4,34 +4,35 @@ import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import ScrollToTop from './components/ScrollToTop';
 
-// Dedicated Pages
+// Dedicated Pages (keep HomePage + NotFoundPage eager; lazy-load secondary routes & dashboards)
 import HomePage from './pages/HomePage';
-import ConsultSexologistPage from './pages/ConsultSexologistPage';
-import VideoConsultPage from './pages/VideoConsultPage';
-import LabTestsPage from './pages/LabTestsPage';
-import ProceduresPage from './pages/ProceduresPage';
-import WellnessStorePage from './pages/WellnessStorePage';
-import ConditionDetailPage from './pages/ConditionDetailPage';
-import HealthFeedPage from './pages/HealthFeedPage';
-import ArticlePage from './pages/ArticlePage';
-import AskDoctorPage from './pages/AskDoctorPage';
-import PrivacyStandardsPage from './pages/PrivacyStandardsPage';
-import ForSexologistsPage from './pages/ForSexologistsPage';
-import AboutPage from './pages/AboutPage';
-import ContactPage from './pages/ContactPage';
-import PsychiatryPage from './pages/PsychiatryPage';
-import RehabilitationPage from './pages/RehabilitationPage';
-import CareGuidePage from './pages/CareGuidePage';
-import { CARE_SECTIONS, getCareGuide } from './data/careGuides';
 import NotFoundPage from './pages/NotFoundPage';
-import PatientLoginPage from './pages/PatientLoginPage';
-import DoctorRegisterPage from './pages/DoctorRegisterPage';
-import PatientDashboardPage from './pages/PatientDashboardPage';
-import DoctorDashboardPage from './pages/DoctorDashboardPage';
-import AdminDashboardPage from './pages/AdminDashboardPage';
-import StoreLoginPage from './pages/StoreLoginPage';
-import StoreConsoleDashboardPage from './pages/StoreConsoleDashboardPage';
+import { CARE_SECTIONS, getCareGuide } from './data/careGuides';
 import BookingScheduleModal from './components/BookingScheduleModal';
+
+const ConsultSexologistPage = lazy(() => import('./pages/ConsultSexologistPage'));
+const VideoConsultPage = lazy(() => import('./pages/VideoConsultPage'));
+const LabTestsPage = lazy(() => import('./pages/LabTestsPage'));
+const ProceduresPage = lazy(() => import('./pages/ProceduresPage'));
+const WellnessStorePage = lazy(() => import('./pages/WellnessStorePage'));
+const ConditionDetailPage = lazy(() => import('./pages/ConditionDetailPage'));
+const HealthFeedPage = lazy(() => import('./pages/HealthFeedPage'));
+const ArticlePage = lazy(() => import('./pages/ArticlePage'));
+const AskDoctorPage = lazy(() => import('./pages/AskDoctorPage'));
+const PrivacyStandardsPage = lazy(() => import('./pages/PrivacyStandardsPage'));
+const ForSexologistsPage = lazy(() => import('./pages/ForSexologistsPage'));
+const AboutPage = lazy(() => import('./pages/AboutPage'));
+const ContactPage = lazy(() => import('./pages/ContactPage'));
+const PsychiatryPage = lazy(() => import('./pages/PsychiatryPage'));
+const RehabilitationPage = lazy(() => import('./pages/RehabilitationPage'));
+const CareGuidePage = lazy(() => import('./pages/CareGuidePage'));
+const PatientLoginPage = lazy(() => import('./pages/PatientLoginPage'));
+const DoctorRegisterPage = lazy(() => import('./pages/DoctorRegisterPage'));
+const PatientDashboardPage = lazy(() => import('./pages/PatientDashboardPage'));
+const DoctorDashboardPage = lazy(() => import('./pages/DoctorDashboardPage'));
+const AdminDashboardPage = lazy(() => import('./pages/AdminDashboardPage'));
+const StoreLoginPage = lazy(() => import('./pages/StoreLoginPage'));
+const StoreConsoleDashboardPage = lazy(() => import('./pages/StoreConsoleDashboardPage'));
 
 // Modals
 import BookingModal from './components/BookingModal';
@@ -45,6 +46,7 @@ import MobileTabBar from './components/MobileTabBar';
 import { usePageSeo } from './lib/seo';
 import WebsiteSessionGuard from './components/WebsiteSessionGuard';
 import { logoutSession } from './lib/doctorRegistry';
+import { fetchPatientAppointments, normalizeServerAppointment } from './lib/bookingApi';
 import { api } from './portal/lib/api';
 
 const PortalApp = lazy(() => import('./portal/PortalApp'));
@@ -96,8 +98,40 @@ function WebsiteApp() {
     }
   };
 
-  // Appointments state — starts empty for every new account.
+  // Appointments state — hydrated from the authenticated server API per patient account.
   const [appointments, setAppointments] = useState([]);
+  const [appointmentsLoading, setAppointmentsLoading] = useState(false);
+  const [appointmentsError, setAppointmentsError] = useState('');
+  const refreshAppointments = React.useCallback(async () => {
+    if (!user?.id || String(user.role || '').toLowerCase() !== 'patient') {
+      setAppointments([]);
+      setAppointmentsLoading(false);
+      setAppointmentsError('');
+      return;
+    }
+    setAppointmentsLoading(true);
+    const result = await fetchPatientAppointments('all');
+    setAppointmentsLoading(false);
+    if (!result.ok) {
+      setAppointmentsError(result.message);
+      return;
+    }
+    setAppointmentsError('');
+    setAppointments(result.appointments);
+  }, [user?.id, user?.role]);
+
+  useEffect(() => {
+    setAppointments([]);
+    setAppointmentsError('');
+    if (!user?.id || String(user.role || '').toLowerCase() !== 'patient') {
+      setAppointmentsLoading(false);
+      return;
+    }
+    void refreshAppointments();
+    const onFocus = () => { void refreshAppointments(); };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [user?.id, user?.role, refreshAppointments]);
 
   // Wellness Store Orders State
   // Store orders start empty and persist per account.
@@ -157,7 +191,10 @@ function WebsiteApp() {
   };
 
   const handleBookingSuccess = (newBooking) => {
-    setAppointments(prev => [newBooking, ...prev]);
+    const normalized = normalizeServerAppointment(newBooking) || newBooking;
+    if (!normalized?.id) return;
+    setAppointments((prev) => [normalized, ...prev.filter((item) => item.id !== normalized.id)]);
+    void refreshAppointments();
   };
 
   const handleTestBooked = (newLabOrder) => {
@@ -204,6 +241,14 @@ function WebsiteApp() {
 
       {/* Dedicated Route Pages (Practo Style Navigation) */}
       <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
+        <Suspense
+          fallback={
+            <div className="min-h-[50vh] flex flex-col items-center justify-center gap-3 text-slate-500" role="status" aria-live="polite">
+              <div className="h-7 w-7 animate-spin rounded-full border-3 border-blue-100 border-t-[#16A34A]" aria-hidden="true" />
+              <span className="text-xs font-semibold">Loading…</span>
+            </div>
+          }
+        >
         <Routes>
           <Route 
             path="/" 
@@ -285,7 +330,7 @@ function WebsiteApp() {
           <Route path="/health-feed" element={<HealthFeedPage />} />
           <Route
             path="/health-feed/:slug"
-            element={<ArticlePage onBookAppointment={() => setIsScheduleModalOpen(true)} />}
+            element={<ArticlePage onBookAppointment={handleBookAppointment} />}
           />
           <Route path="/ask-doctor" element={<AskDoctorPage user={user} />} />
           <Route
@@ -374,6 +419,9 @@ function WebsiteApp() {
                   user={user}
                   onLogout={handleLogout}
                   appointments={appointments}
+                  appointmentsLoading={appointmentsLoading}
+                  appointmentsError={appointmentsError}
+                  onRefreshAppointments={refreshAppointments}
                   storeOrders={storeOrders}
                   onOpenTracking={handleOpenTracking}
                   onStartVideoConsult={handleStartVideoConsult}
@@ -390,6 +438,9 @@ function WebsiteApp() {
                   user={user}
                   onLogout={handleLogout}
                   appointments={appointments}
+                  appointmentsLoading={appointmentsLoading}
+                  appointmentsError={appointmentsError}
+                  onRefreshAppointments={refreshAppointments}
                   storeOrders={storeOrders}
                   onOpenTracking={handleOpenTracking}
                   onStartVideoConsult={handleStartVideoConsult}
@@ -476,6 +527,9 @@ function WebsiteApp() {
                   user={user}
                   onLogout={handleLogout}
                   appointments={appointments}
+                  appointmentsLoading={appointmentsLoading}
+                  appointmentsError={appointmentsError}
+                  onRefreshAppointments={refreshAppointments}
                   storeOrders={storeOrders}
                   onOpenTracking={handleOpenTracking}
                   onStartVideoConsult={handleStartVideoConsult}
@@ -492,6 +546,9 @@ function WebsiteApp() {
                   user={user}
                   onLogout={handleLogout}
                   appointments={appointments}
+                  appointmentsLoading={appointmentsLoading}
+                  appointmentsError={appointmentsError}
+                  onRefreshAppointments={refreshAppointments}
                   storeOrders={storeOrders}
                   onOpenTracking={handleOpenTracking}
                   onStartVideoConsult={handleStartVideoConsult}
@@ -502,6 +559,7 @@ function WebsiteApp() {
           />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
+        </Suspense>
       </main>
 
       {/* Footer with full page links */}

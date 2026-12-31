@@ -71,6 +71,9 @@ export default function PatientDashboardPage({
   user,
   onLogout,
   appointments = [],
+  appointmentsLoading = false,
+  appointmentsError = '',
+  onRefreshAppointments,
   storeOrders = [],
   onOpenTracking,
   onOpenBookingSchedule,
@@ -490,7 +493,20 @@ export default function PatientDashboardPage({
                     </span>
                   </div>
 
-                  {appointmentsOnSelected.length ? (
+                  {appointmentsLoading && consultations.length === 0 ? (
+                    <div className="mt-6 rounded-xl border border-[#DCE7F6] bg-[#F8FBFF] p-6 text-center text-sm text-[#526987]">
+                      Loading your appointments…
+                    </div>
+                  ) : appointmentsError && consultations.length === 0 ? (
+                    <div role="alert" className="mt-6 rounded-xl border border-red-200 bg-red-50 p-6 text-center">
+                      <p className="text-sm font-semibold text-red-700">{appointmentsError}</p>
+                      {onRefreshAppointments && (
+                        <button type="button" onClick={onRefreshAppointments} className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-100">
+                          <RefreshCw className="h-3.5 w-3.5" /> Retry
+                        </button>
+                      )}
+                    </div>
+                  ) : appointmentsOnSelected.length ? (
                     <div className="mt-4 space-y-3">
                       {appointmentsOnSelected.map((appointment) => (
                         <article key={appointment.id} className="rounded-xl border border-[#E1E7EF] p-4">
@@ -538,10 +554,16 @@ export default function PatientDashboardPage({
                       <div key={appointment.id} className="flex flex-col gap-3 rounded-xl border border-[#E1E7EF] p-4 text-xs sm:flex-row sm:items-center sm:justify-between">
                         <div>
                           <p className="text-sm font-bold text-[#0B3B82]">{appointment.doctorName}</p>
-                          <p className="mt-0.5 text-[#526987]">{appointment.doctorSpecialty} • Online Consultation (Video &amp; Audio)</p>
+                          <p className="mt-0.5 text-[#526987]">{appointment.doctorSpecialty} • {appointment.mode === 'IN_PERSON' ? 'In-Clinic Consultation' : 'Online Consultation (Video & Audio)'}</p>
                           <p className="mt-1 font-semibold text-[#31466A]">
                             {formatShortDate(appointment.dateObj) || appointment.day} at {appointment.timeSlot}
+                            {appointment.timezone ? ` · ${appointment.timezone}` : ''}
                           </p>
+                          {appointment.paymentStatus && (
+                            <p className="mt-0.5 text-[11px] text-[#526987]">
+                              Ref: <strong className="text-[#0B3B82]">{appointment.bookingId || appointment.id}</strong> · Payment: <strong>{appointment.paymentStatus}</strong>
+                            </p>
+                          )}
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
                           <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${statusTone(appointmentStatus(appointment))}`}>{appointmentStatus(appointment)}</span>
@@ -551,6 +573,17 @@ export default function PatientDashboardPage({
                         </div>
                       </div>
                     ))}
+                  </div>
+                ) : appointmentsLoading ? (
+                  <p className="mt-4 text-sm text-[#526987]">Loading your consultations…</p>
+                ) : appointmentsError ? (
+                  <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-xs font-semibold text-red-700">
+                    <span>{appointmentsError}</span>
+                    {onRefreshAppointments && (
+                      <button type="button" onClick={onRefreshAppointments} className="inline-flex items-center gap-1 rounded-lg border border-red-300 bg-white px-3 py-1.5 font-bold text-red-700 hover:bg-red-100">
+                        <RefreshCw className="h-3.5 w-3.5" /> Retry
+                      </button>
+                    )}
                   </div>
                 ) : <p className="mt-4 text-sm text-[#526987]">No consultations booked yet.</p>}
               </section>

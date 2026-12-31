@@ -1,282 +1,252 @@
-import React, { useEffect, useState } from 'react';
-import { 
-  Calendar, 
-  Clock, 
-  User, 
-  Phone, 
-  CheckCircle2, 
-  Sparkles, 
-  FileText, 
-  ShieldCheck, 
-  ArrowRight,
-  Download,
-  AlertCircle
-} from 'lucide-react';
-import confetti from 'canvas-confetti';
-import Modal from './ui/Modal';
-import { hasSavedSchedule, hydrateSchedule, loadSchedule, slotsForDate, dateKey, subscribeSchedule } from '../lib/practiceSchedule';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
-  formatDisplayPhone,
-  submitBookingNotification,
-} from '../lib/bookingMessages';
-import { recordBooking } from '../lib/bookingsStore';
+  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  Loader2,
+  RefreshCw,
+  ShieldCheck,
+  UserCheck,
+} from 'lucide-react';
+import Modal from './ui/Modal';
+import DemoDoctorBookingModal from './DemoDoctorBookingModal';
+import { isDemoBookingPreviewEnabled } from '../lib/demoPreview';
+import {
+  createAppointment,
+  fetchCurrentUser,
+  fetchDoctorAvailability,
+  formatPaiseToRupees,
+  makeIdempotencyKey,
+  verifyAppointmentPayment,
+} from '../lib/bookingApi';
 
-/** Indian mobile numbers: 10 digits, starting 6-9. */
-const MOBILE_PATTERN = /^[6-9]\d{9}$/;
-const MOBILE_ERROR = 'Enter your valid phone number.';
-
-function isValidMobile(value) {
-  return MOBILE_PATTERN.test(String(value ?? '').trim());
+function formatSlotWhen(iso, timezone) {
+  try {
+    return new Intl.DateTimeFormat('en-IN', {
+      timeZone: timezone || 'Asia/Kolkata',
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      hour: 'numeric',
+      minute: '2-digit',
+    }).format(new Date(iso));
+  } catch {
+    return iso;
+  }
 }
 
-/** "09:30 AM" from minutes since midnight. */
-function formatTimeLabel(minutes) {
-  const total = ((minutes % 1440) + 1440) % 1440;
-  const hours24 = Math.floor(total / 60);
-  const mins = total % 60;
-  const suffix = hours24 >= 12 ? 'PM' : 'AM';
-  const hours12 = hours24 % 12 === 0 ? 12 : hours24 % 12;
-  return `${String(hours12).padStart(2, '0')}:${String(mins).padStart(2, '0')} ${suffix}`;
-}
-
-const startOfDay = (value) => new Date(value.getFullYear(), value.getMonth(), value.getDate());
-
-/** "Sat, 28 Nov" for the calendar selection. */
-function dayLabel(date) {
-  return new Intl.DateTimeFormat('en-IN', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-  }).format(date);
-}
-
-/** Combines a calendar date with a "09:30 AM" slot label into a real Date. */
-function slotToDate(date, slotLabel) {
-  const match = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(slotLabel || '');
-  if (!match) return null;
-  let hours = Number(match[1]) % 12;
-  if (match[3].toUpperCase() === 'PM') hours += 12;
-  const next = startOfDay(date);
-  next.setHours(hours, Number(match[2]), 0, 0);
-  return next;
-}
-
-export default function BookingModal({ 
-  isOpen, 
-  onClose, 
-  doctor, 
+export default function BookingModal({
+  isOpen,
+  onClose,
+  doctor,
   careGuideTitle,
   onBookingSuccess,
 }) {
-  const [selectedDate, setSelectedDate] = useState(() => startOfDay(new Date()));
-  const [monthCursor, setMonthCursor] = useState(() => {
-    const today = startOfDay(new Date());
-    return new Date(today.getFullYear(), today.getMonth(), 1);
-  });
-  const [selectedSlot, setSelectedSlot] = useState('');
-  const [extendToHour, setExtendToHour] = useState(false);
-  const [patientName, setPatientName] = useState('');
-  const [patientEmail, setPatientEmail] = useState('');
-  const [patientPhone, setPatientPhone] = useState('');
-  const [patientAge, setPatientAge] = useState('');
-  const [patientGender, setPatientGender] = useState('Male');
+  const [user, setUser] = useState(null);
+  const [authLoaded, setAuthLoaded] = useState(false);
+
+  const [serverDoctor, setServerDoctor] = useState(null);
+  const [days, setDays] = useState([]);
+  const [timezone, setTimezone] = useState('Asia/Kolkata');
+  const [bookable, setBookable] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [availError, setAvailError] = useState('');
+
+  const [selectedDate, setSelectedDate] = useState('');
+  const [selectedSlotStartAt, setSelectedSlotStartAt] = useState('');
+  const [durationMinutes, setDurationMinutes] = useState(30);
+
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [reason, setReason] = useState('');
-  const [isConfirmed, setIsConfirmed] = useState(false);
-  const [bookingId, setBookingId] = useState('');
-  const [sending, setSending] = useState(false);
-  const [submitError, setSubmitError] = useState('');
-  const [phoneError, setPhoneError] = useState('');
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
+  const [privacyConsent, setPrivacyConsent] = useState(false);
   const [smsConsent, setSmsConsent] = useState(false);
-  const [delivery, setDelivery] = useState(null);
-  const [, setScheduleTick] = useState(0);
+  const [whatsappConsent, setWhatsappConsent] = useState(false);
+
+  const [submitting, setSubmitting] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+  const [held, setHeld] = useState(null);
+  const [confirmed, setConfirmed] = useState(null);
+  const [idempotencyKey, setIdempotencyKey] = useState('');
+
+  const isDemoPreviewTarget = Boolean(
+    isDemoBookingPreviewEnabled() &&
+      doctor &&
+      !doctor.isServerBookable &&
+      doctor.isDemo !== false,
+  );
+
+  // Require an immutable doctor slug or id — never infer from display name.
+  const doctorRef = useMemo(
+    () => String(doctor?.slug || doctor?.id || '').trim(),
+    [doctor?.slug, doctor?.id],
+  );
+
+  const loadAvailability = useCallback(async () => {
+    if (!doctorRef) {
+      setServerDoctor(null);
+      setDays([]);
+      setBookable(false);
+      setAvailError('This clinician profile does not have a verified server ID or slug.');
+      return;
+    }
+    setLoading(true);
+    setAvailError('');
+    const result = await fetchDoctorAvailability(doctorRef, 'ONLINE', 21);
+    setLoading(false);
+
+    if (!result.ok) {
+      setServerDoctor(null);
+      setDays([]);
+      setBookable(false);
+      setAvailError(result.message || 'Live availability could not be loaded.');
+      return;
+    }
+
+    setServerDoctor(result.doctor);
+    setTimezone(result.timezone || 'Asia/Kolkata');
+    setBookable(result.bookable !== false);
+    if (result.bookable === false) {
+      setDays([]);
+      setAvailError(result.reason || 'This clinician is not accepting live bookings.');
+      return;
+    }
+    setDays(result.days);
+    setSelectedDate((prev) =>
+      result.days.some((d) => d.date === prev) ? prev : result.days[0]?.date || '',
+    );
+    setSelectedSlotStartAt((prev) => {
+      const stillOpen = result.days.some((d) => d.slots.some((s) => s.startAt === prev));
+      return stillOpen ? prev : '';
+    });
+  }, [doctorRef]);
 
   useEffect(() => {
-    setSelectedSlot('');
-  }, [isOpen, doctor?.name]);
-
-  useEffect(() => {
-    if (!doctor) return undefined;
-    void hydrateSchedule(doctor.name);
-    return subscribeSchedule(() => setScheduleTick((value) => value + 1));
-  }, [doctor?.name]);
+    if (!isOpen || !doctor || isDemoPreviewTarget) return;
+    setHeld(null);
+    setConfirmed(null);
+    setSubmitError('');
+    setSelectedSlotStartAt('');
+    setDurationMinutes(30);
+    setIdempotencyKey('');
+    void loadAvailability();
+    void fetchCurrentUser().then((u) => {
+      setUser(u);
+      if (u?.name) setFullName((prev) => prev || u.name);
+      if (u?.email) setEmail((prev) => prev || u.email);
+      setAuthLoaded(true);
+    });
+  }, [isOpen, doctor, loadAvailability]);
 
   if (!doctor) return null;
+  if (isDemoPreviewTarget) {
+    return <DemoDoctorBookingModal isOpen={isOpen} onClose={onClose} doctor={doctor} />;
+  }
 
-  const morningSlots = ['09:30 AM', '10:15 AM', '11:00 AM', '11:45 AM'];
-  const eveningSlots = ['05:00 PM', '05:45 PM', '06:30 PM', '07:15 PM'];
+  const currentDay = days.find((d) => d.date === selectedDate) || null;
+  const selectedSlot = currentDay?.slots.find((s) => s.startAt === selectedSlotStartAt) || null;
+  const canExtendToHour = Boolean(
+    selectedSlot &&
+      currentDay &&
+      selectedSlot.slotMinutes === 30 &&
+      currentDay.slots.some((s) => s.startAt === selectedSlot.endAt),
+  );
+  const feeDisplay = serverDoctor?.feePaise
+    ? `₹${formatPaiseToRupees(serverDoctor.feePaise)}`
+    : doctor.videoFee || doctor.fee
+      ? `₹${doctor.videoFee || doctor.fee}`
+      : '';
+  const displayName = serverDoctor?.name || doctor.name;
+  const displayPhoto = serverDoctor?.photoUrl || doctor.photoUrl || doctor.photo;
+  const communicationPreference = whatsappConsent ? 'WHATSAPP' : smsConsent ? 'SMS' : 'EMAIL';
 
-  const today = startOfDay(new Date());
-  const dayText = dayLabel(selectedDate);
+  const handleHoldSlot = async (event) => {
+    event.preventDefault();
+    setSubmitError('');
 
-  // Slots the clinician published in their practice schedule (30 min, optionally 60).
-  const doctorSchedule = hasSavedSchedule(doctor.name) ? loadSchedule(doctor.name) : null;
-  const mode = 'online';
-  const consultFee = doctor.videoFee || doctor.fee;
-  const modeDisplayLabel = 'Online Consultation (Video & Audio)';
-  const scheduleSlots = doctorSchedule ? slotsForDate(doctorSchedule, selectedDate, mode) : [];
+    if (!user || user.role !== 'PATIENT') {
+      setSubmitError('Please sign in with a patient account to book an appointment.');
+      return;
+    }
+    if (!serverDoctor?.id || !bookable || !selectedSlot) {
+      setSubmitError('Please select an available slot from this clinician’s verified schedule.');
+      return;
+    }
+    if (!ageConfirmed || !privacyConsent) {
+      setSubmitError('Please confirm that you are 18+ and accept the privacy notice.');
+      return;
+    }
 
-  const weekdayOf = (date) =>
-    new Intl.DateTimeFormat('en-US', { weekday: 'long' }).format(date);
+    const key = idempotencyKey || makeIdempotencyKey();
+    setIdempotencyKey(key);
+    setSubmitting(true);
 
-  const isBookableDate = (date) => {
-    if (!date || startOfDay(date) < today) return false;
-    if (!doctorSchedule) return true;
-    const override = doctorSchedule.overrides?.[dateKey(date)]?.[mode];
-    if (override?.closed) return false;
-    const weeklyOpen = doctorSchedule.days?.[weekdayOf(date)]?.[mode] !== false;
-    return weeklyOpen || Boolean(override?.open);
+    const res = await createAppointment(
+      {
+        doctorId: serverDoctor.id,
+        doctorSlug: serverDoctor.slug,
+        mode: 'ONLINE',
+        startAt: selectedSlot.startAt,
+        durationMinutes: canExtendToHour && durationMinutes === 60 ? 60 : selectedSlot.slotMinutes || 30,
+        fullName: fullName.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        ageConfirmed: true,
+        reason: reason.trim() || undefined,
+        communicationPreference,
+        consent: true,
+      },
+      { idempotencyKey: key },
+    );
+
+    setSubmitting(false);
+
+    if (!res.ok) {
+      setSubmitError(res.message);
+      if (res.status === 409) {
+        setSelectedSlotStartAt('');
+        setIdempotencyKey('');
+        await loadAvailability();
+      }
+      return;
+    }
+
+    setHeld({ appointment: res.appointment, payment: res.payment });
   };
 
-  const daysInMonth = new Date(monthCursor.getFullYear(), monthCursor.getMonth() + 1, 0).getDate();
-  const leadingBlanks = monthCursor.getDay();
-  const calendarCells = [
-    ...Array.from({ length: leadingBlanks }, () => null),
-    ...Array.from(
-      { length: daysInMonth },
-      (_, index) => new Date(monthCursor.getFullYear(), monthCursor.getMonth(), index + 1),
-    ),
-  ];
-  const monthTitle = new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric' }).format(monthCursor);
-
-  const selectedScheduleSlot = scheduleSlots.find((slot) => slot.label === selectedSlot) || null;
-  const canExtendToHour = Boolean(
-    selectedScheduleSlot &&
-      !selectedScheduleSlot.extended &&
-      scheduleSlots.some((slot) => slot.startMinutes === selectedScheduleSlot.endMinutes),
-  );
-  const selectedEndLabel = selectedScheduleSlot
-    ? formatTimeLabel(selectedScheduleSlot.endMinutes + (extendToHour ? 30 : 0))
-    : null;
-
-  const handleConfirm = async (e) => {
-    e.preventDefault();
-    if (!selectedSlot) {
-      setSubmitError('Please select an available time slot.');
-      return;
-    }
-    if (!patientName.trim() || !patientPhone) {
-      setSubmitError('Please fill in your name and phone number.');
-      return;
-    }
-    if (!isValidMobile(patientPhone)) {
-      setPhoneError(MOBILE_ERROR);
-      setSubmitError('');
-      return;
-    }
-    if (!smsConsent) {
-      setSubmitError('Please tick the box so we can send your booking details by SMS and WhatsApp.');
-      return;
-    }
-
+  const handleDemoVerify = async () => {
+    if (!held?.appointment?.id) return;
     setSubmitError('');
-    setSending(true);
+    setVerifying(true);
+    const res = await verifyAppointmentPayment(held.appointment.id, { demo: true });
+    setVerifying(false);
 
-    const start = slotToDate(selectedDate, selectedSlot);
-    const payload = {
-      fullName: patientName.trim(),
-      ...(patientEmail.trim() ? { email: patientEmail.trim() } : {}),
-      phone: patientPhone,
-      doctorName: doctor.name,
-      specialty: doctor.specialty,
-      clinicName: 'Nayacura Online Telehealth',
-      clinicAddress: modeDisplayLabel,
-      mode: 'ONLINE',
-      ...(start ? { startAt: start.toISOString() } : {}),
-      dateLabel: dayText,
-      slotLabel: selectedSlot,
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata',
-      feeRupees: consultFee,
-      durationMinutes: extendToHour ? 60 : 30,
-      ...(patientAge.trim() ? { age: patientAge.trim() } : {}),
-      ...(patientGender ? { gender: patientGender } : {}),
-      ...(reason.trim() ? { reason: reason.trim() } : {}),
-      channels: ['SMS', 'WHATSAPP'],
-      consent: true,
-    };
-
-    let reference = '';
-    let serverPhone = '';
-
-    try {
-      const { ok, data } = await submitBookingNotification(payload);
-      if (!ok) {
-        setSubmitError(
-          data?.details?.phone?.[0] ||
-            data?.message ||
-            'We could not confirm this appointment. Please try again.',
-        );
-        setSending(false);
-        return;
+    if (!res.ok) {
+      setSubmitError(res.message);
+      if (res.status === 409) {
+        setHeld(null);
+        setIdempotencyKey('');
+        await loadAvailability();
       }
-      reference = data.reference || '';
-      serverPhone = data.phone || '';
-    } catch {
-      // Network failure: never block the patient from seeing confirmation.
+      return;
     }
 
-    if (!reference) {
-      reference = `NC-${Math.floor(100000 + Math.random() * 900000)}`;
-    }
-
-    setBookingId(reference);
-    setDelivery({
-      phone: serverPhone || formatDisplayPhone(patientPhone),
-    });
-    setIsConfirmed(true);
-    setSending(false);
-
-    // Trigger celebratory confetti
-    try {
-      confetti({
-        particleCount: 80,
-        spread: 60,
-        origin: { y: 0.6 }
-      });
-    } catch (err) {
-      console.log('Confetti not available', err);
-    }
-
-    const newBooking = {
-      id: reference,
-      reference,
-      doctorName: doctor.name,
-      doctorSpecialty: doctor.specialty,
-      doctorPhoto: doctor.photo,
-      clinicName: 'Nayacura Online Telehealth',
-      clinicAddress: modeDisplayLabel,
-      day: dayText,
-      timeSlot: selectedSlot,
-      when: `${dayText} • ${selectedSlot}${extendToHour ? ' (1 hour)' : ' (30 min)'}`,
-      startAt: start ? start.toISOString() : null,
-      dateLabel: dayText,
-      slotLabel: selectedSlot,
-      patientName: patientName.trim(),
-      patientPhone: serverPhone || patientPhone,
-      email: patientEmail.trim(),
-      age: patientAge.trim(),
-      gender: patientGender,
-      reason: reason.trim(),
-      fee: consultFee,
-      feeRupees: consultFee,
-      type: mode,
-      status: 'Confirmed',
-    };
-
-    recordBooking(newBooking);
-    onBookingSuccess(newBooking);
+    setConfirmed(res.appointment);
+    onBookingSuccess?.(res.appointment);
   };
 
   const handleResetAndClose = () => {
-    setIsConfirmed(false);
-    setSelectedSlot('');
-    setPatientName('');
-    setPatientEmail('');
-    setPatientPhone('');
-    setReason('');
+    setHeld(null);
+    setConfirmed(null);
     setSubmitError('');
-    setPhoneError('');
-    setDelivery(null);
-    setSmsConsent(false);
+    setSelectedSlotStartAt('');
+    setDurationMinutes(30);
+    setIdempotencyKey('');
     onClose();
   };
 
@@ -284,404 +254,311 @@ export default function BookingModal({
     <Modal
       isOpen={isOpen}
       onClose={handleResetAndClose}
-      title={isConfirmed ? 'Online Consultation Confirmed!' : 'Book Online Consultation'}
-      subtitle={isConfirmed ? 'Your private online session has been registered with the doctor.' : `With ${doctor.name}`}
+      title={
+        confirmed
+          ? 'Online Consultation Confirmed'
+          : held
+            ? 'Slot Held — Complete Verification'
+            : 'Book Online Consultation'
+      }
+      subtitle={`With ${displayName}`}
       maxWidth="max-w-xl"
     >
-      {!isConfirmed && careGuideTitle && (
-        <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-slate-700">
-          <p className="font-bold text-brand-navy">Guide you explored: {careGuideTitle}</p>
-          <p className="mt-1">This is a reading reference. Describe what you would like to discuss in your own words below.</p>
+      {!confirmed && !held && careGuideTitle && (
+        <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-slate-700">
+          <p className="font-bold text-brand-navy">Guide explored: {careGuideTitle}</p>
         </div>
       )}
-      {isConfirmed ? (
-        <div className="text-center py-4 space-y-6">
-          <div className="w-16 h-16 bg-emerald-100 text-brand-green rounded-full flex items-center justify-center mx-auto shadow-inner">
-            <CheckCircle2 className="w-10 h-10" />
-          </div>
 
+      {confirmed ? (
+        <div className="text-center py-4 space-y-5">
+          <div className="w-16 h-16 bg-emerald-100 text-brand-green rounded-full flex items-center justify-center mx-auto">
+            <CheckCircle2 className="w-10 h-10" aria-hidden="true" />
+          </div>
           <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Booking Reference</span>
-            <div className="text-2xl font-black text-brand-navy tracking-tight mt-0.5">{bookingId}</div>
-            <p className="text-xs text-slate-500 mt-1">
-              Confirmation for <strong className="text-slate-800">{formatDisplayPhone(delivery?.phone || patientPhone)}</strong>
+            <span className="text-xs font-bold uppercase tracking-wider text-emerald-700">
+              Server-Confirmed Booking
+            </span>
+            <div className="text-2xl font-black text-brand-navy mt-0.5">{confirmed.bookingId}</div>
+            <p className="text-xs text-slate-600 mt-1">
+              {confirmed.doctor?.name} · {formatSlotWhen(confirmed.startAt, confirmed.timezone)}
             </p>
           </div>
-
-          {/* Booking Summary Ticket */}
-          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 text-left space-y-3">
-            <div className="flex items-center gap-3 pb-3 border-b border-slate-200">
-              <img src={doctor.photo} alt={doctor.name} className="w-12 h-12 rounded-full object-cover border" />
-              <div>
-                <h4 className="font-bold text-slate-900 text-sm">{doctor.name}</h4>
-                <p className="text-xs text-brand-green font-semibold">{doctor.specialty}</p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 text-xs">
-              <div>
-                <span className="text-slate-400 block font-medium">Date &amp; Time</span>
-                <span className="font-bold text-slate-800">
-                  {dayText} • {selectedSlot}
-                </span>
-              </div>
-              <div>
-                <span className="text-slate-400 block font-medium">Consultation Fee</span>
-                <span className="font-bold text-brand-navy">
-                  ₹{consultFee} (Online Session)
-                </span>
-              </div>
-              <div>
-                <span className="text-slate-400 block font-medium">Patient Name</span>
-                <span className="font-bold text-slate-800">
-                  {patientName}
-                  {[patientAge && `${patientAge} yrs`, patientGender].filter(Boolean).length
-                    ? ` (${[patientAge && `${patientAge} yrs`, patientGender].filter(Boolean).join(', ')})`
-                    : ''}
-                </span>
-              </div>
-              <div>
-                <span className="text-slate-400 block font-medium">Consultation Mode</span>
-                <span className="font-bold text-emerald-600">{modeDisplayLabel}</span>
-              </div>
-            </div>
-
-            <div className="pt-2 text-xs border-t border-slate-200 text-slate-600">
-              <strong className="text-slate-800">100% Online Private Room</strong>
-              <p className="text-slate-500">Join directly from My Bookings and choose Audio or Video freely inside your call.</p>
-            </div>
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-left text-xs text-slate-700 space-y-1">
+            <p><strong>Status:</strong> {confirmed.status}</p>
+            <p><strong>Payment Status:</strong> {confirmed.payment?.status || 'CREATED'}</p>
+            <p><strong>Total:</strong> ₹{formatPaiseToRupees(confirmed.payment?.totalPaise)}</p>
           </div>
-
-          <div className="flex flex-col sm:flex-row gap-3">
-            <button
+          <div className="flex flex-col sm:flex-row gap-2.5">
+            <Link
+              to="/patient-dashboard"
               onClick={handleResetAndClose}
-              className="w-full py-3 rounded-xl bg-brand-navy hover:bg-brand-navy-dark text-white font-bold text-sm shadow-md transition"
+              className="flex-1 py-3 rounded-xl bg-brand-navy hover:bg-brand-navy-dark text-white font-bold text-xs text-center"
             >
-              Done &amp; Close
+              Open My Dashboard
+            </Link>
+            <button
+              type="button"
+              onClick={handleResetAndClose}
+              className="py-3 px-5 rounded-xl border border-slate-200 font-bold text-xs text-slate-700 hover:bg-slate-50"
+            >
+              Close
             </button>
           </div>
         </div>
-      ) : (
-        <form onSubmit={handleConfirm} className="space-y-6">
-          
-          {/* Doctor Brief Card */}
-          <div className="flex items-center gap-3.5 bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80">
-            <img src={doctor.photo} alt={doctor.name} className="w-14 h-14 rounded-2xl object-cover border" />
-            <div className="flex-1 min-w-0">
-              <h4 className="font-bold text-slate-900 text-sm truncate">{doctor.name}</h4>
-              <p className="text-xs text-brand-green font-semibold">{doctor.specialty}</p>
-              <p className="text-xs text-slate-500 truncate">{modeDisplayLabel} • ₹{consultFee}</p>
-            </div>
-            <div className="text-right">
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-brand-green-dark">
-                Video / Audio
-              </span>
-            </div>
+      ) : held ? (
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700 space-y-1.5">
+            <p><strong>Booking Ref:</strong> {held.appointment?.bookingId}</p>
+            <p><strong>Clinician:</strong> {held.appointment?.doctor?.name}</p>
+            <p><strong>Slot:</strong> {formatSlotWhen(held.appointment?.startAt, held.appointment?.timezone)}</p>
+            <p><strong>Amount:</strong> ₹{formatPaiseToRupees(held.payment?.amountPaise)}</p>
+            <p><strong>Status:</strong> {held.appointment?.status}</p>
           </div>
-
-          {/* 1. Select Date */}
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
-              1. Select Date
-            </label>
-
-            <div className="rounded-2xl border border-slate-200 bg-white p-3">
-              <div className="mb-2 flex items-center justify-between">
-                <button
-                  type="button"
-                  aria-label="Previous month"
-                  onClick={() =>
-                    setMonthCursor(new Date(monthCursor.getFullYear(), monthCursor.getMonth() - 1, 1))
-                  }
-                  className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
-                >
-                  ‹
-                </button>
-                <span className="text-xs font-extrabold text-brand-navy">{monthTitle}</span>
-                <button
-                  type="button"
-                  aria-label="Next month"
-                  onClick={() =>
-                    setMonthCursor(new Date(monthCursor.getFullYear(), monthCursor.getMonth() + 1, 1))
-                  }
-                  className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
-                >
-                  ›
-                </button>
-              </div>
-
-              <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold uppercase text-slate-400">
-                {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((label, index) => (
-                  <span key={`${label}-${index}`}>{label}</span>
-                ))}
-              </div>
-
-              <div className="mt-1 grid grid-cols-7 gap-1">
-                {calendarCells.map((date, index) => {
-                  if (!date) return <span key={`blank-${index}`} />;
-                  const bookable = isBookableDate(date);
-                  const isSelected = startOfDay(date).getTime() === selectedDate.getTime();
-                  return (
-                    <button
-                      type="button"
-                      key={date.toISOString()}
-                      disabled={!bookable}
-                      onClick={() => {
-                        setSelectedDate(startOfDay(date));
-                        setSelectedSlot('');
-                      }}
-                      aria-pressed={isSelected}
-                      className={`h-9 rounded-lg text-xs font-bold transition ${
-                        isSelected
-                          ? 'bg-brand-navy text-white'
-                          : bookable
-                            ? 'text-slate-700 hover:bg-emerald-50 hover:text-brand-green-dark'
-                            : 'cursor-not-allowed text-slate-300 line-through'
-                      }`}
-                    >
-                      {date.getDate()}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <p className="mt-2 border-t border-slate-100 pt-2 text-[11px] font-semibold text-slate-500">
-                Selected: <span className="text-brand-navy">{dayText}</span>
-                {!doctorSchedule && ' · clinician has not published a schedule yet'}
+          {submitError && (
+            <p role="alert" className="flex items-start gap-1.5 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-700">
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+              {submitError}
+            </p>
+          )}
+          {held.payment?.mode === 'demo' && held.payment?.provider === 'DEMO' ? (
+            <button
+              type="button"
+              disabled={verifying}
+              onClick={handleDemoVerify}
+              className="w-full py-3 rounded-xl bg-brand-green text-white font-bold text-sm hover:bg-emerald-700 disabled:opacity-60"
+            >
+              {verifying ? 'Verifying on server…' : 'Confirm Simulated Payment (Demo)'}
+            </button>
+          ) : (
+            <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-900">
+              Live Razorpay checkout verification is required to confirm this booking. No client-side confirmation is allowed.
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={handleResetAndClose}
+            className="w-full py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50"
+          >
+            Finish Later in My Dashboard
+          </button>
+        </div>
+      ) : (
+        <form onSubmit={handleHoldSlot} className="space-y-5">
+          {/* Doctor summary */}
+          <div className="flex items-center gap-3.5 bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80">
+            {displayPhoto && (
+              <img src={displayPhoto} alt={displayName} className="w-12 h-12 rounded-xl object-cover border" />
+            )}
+            <div className="flex-1 min-w-0">
+              <h4 className="font-bold text-slate-900 text-sm truncate">{displayName}</h4>
+              <p className="text-xs text-slate-500 truncate">
+                {doctor.specialty || serverDoctor?.title || 'Verified Specialist'}
+                {feeDisplay ? ` · ${feeDisplay}` : ''}
               </p>
             </div>
+            <button
+              type="button"
+              onClick={loadAvailability}
+              className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-navy hover:underline"
+            >
+              <RefreshCw className={`h-3 w-3 ${loading ? 'animate-spin' : ''}`} />
+              Refresh
+            </button>
           </div>
 
-          {/* 2. Select Time Slot */}
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
-              2. Select Time Slot
-            </label>
-            
-            {/* Slots published by the clinician's practice schedule, when available */}
-            {scheduleSlots.length > 0 ? (
-              <div>
-                <span className="text-[11px] font-bold text-slate-400 block mb-1.5">
-                  Available with {doctor.name}
-                </span>
-                <div className="grid max-h-56 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-4">
-                  {scheduleSlots.map((slot) => (
+          {/* Live Availability */}
+          <div className="space-y-2">
+            <span className="block text-xs font-bold uppercase tracking-wider text-slate-500">
+              1. Select Date &amp; Time ({timezone})
+            </span>
+
+            {loading ? (
+              <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 flex items-center gap-2">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading live slots…
+              </p>
+            ) : availError ? (
+              <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-900">
+                {availError}
+              </p>
+            ) : !bookable || days.length === 0 ? (
+              <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-900">
+                No open slots are currently available for this clinician. Please check back later.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  {days.map((day) => (
                     <button
                       type="button"
-                      key={slot.label}
+                      key={day.date}
                       onClick={() => {
-                        setSelectedSlot(slot.label);
-                        setExtendToHour(false);
+                        setSelectedDate(day.date);
+                        setSelectedSlotStartAt('');
+                        setDurationMinutes(30);
                       }}
-                      className={`py-2 text-xs font-bold rounded-xl border transition ${
-                        selectedSlot === slot.label
-                          ? 'bg-brand-green text-white border-brand-green shadow-sm'
-                          : 'bg-white border-slate-200 text-slate-700 hover:border-emerald-300'
+                      className={`shrink-0 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                        selectedDate === day.date
+                          ? 'bg-brand-navy text-white border-brand-navy'
+                          : 'bg-white border-slate-200 text-slate-700 hover:border-brand-navy/40'
                       }`}
                     >
-                      {slot.label}
-                      {slot.extended ? <span className="ml-1 text-[9px] uppercase">1h</span> : null}
+                      {day.shortLabel}
                     </button>
                   ))}
                 </div>
 
-                {(canExtendToHour || extendToHour) && (
-                  <label className="mt-2 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50/60 p-2.5 text-[11px] font-semibold text-emerald-900">
+                <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-48 overflow-y-auto">
+                  {(currentDay?.slots || []).map((slot) => (
+                    <button
+                      type="button"
+                      key={slot.startAt}
+                      onClick={() => {
+                        setSelectedSlotStartAt(slot.startAt);
+                        setDurationMinutes(slot.slotMinutes || 30);
+                        setIdempotencyKey('');
+                      }}
+                      className={`py-2 text-xs font-bold rounded-xl border transition ${
+                        selectedSlotStartAt === slot.startAt
+                          ? 'bg-brand-green text-white border-brand-green'
+                          : 'bg-white border-slate-200 text-slate-700 hover:border-emerald-300'
+                      }`}
+                    >
+                      {slot.label}
+                    </button>
+                  ))}
+                </div>
+
+                {canExtendToHour && (
+                  <label className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-[11px] font-semibold text-emerald-900">
                     <input
                       type="checkbox"
-                      checked={extendToHour}
-                      onChange={(event) => setExtendToHour(event.target.checked)}
-                      className="mt-0.5 h-4 w-4 shrink-0 rounded border-emerald-300 text-brand-green focus:ring-brand-green"
+                      checked={durationMinutes === 60}
+                      onChange={(e) => setDurationMinutes(e.target.checked ? 60 : 30)}
+                      className="h-4 w-4 rounded border-emerald-300"
                     />
-                    <span>
-                      Make this a 1-hour session — {selectedSlot} to {selectedEndLabel}. The next
-                      30-minute slot is reserved for you.
-                    </span>
+                    Make this a 60-minute session (next consecutive slot is available).
                   </label>
                 )}
-              </div>
-            ) : doctorSchedule ? (
-              <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-500">
-                No slots available for this date. Please select another date.
-              </p>
-            ) : (
-              <>
-                {/* Morning */}
-                <div className="mb-3">
-                  <span className="text-[11px] font-bold text-slate-400 block mb-1.5">Morning</span>
-                  <div className="grid max-h-56 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-4">
-                    {morningSlots.map((slot) => (
-                      <button
-                        type="button"
-                        key={slot}
-                        onClick={() => setSelectedSlot(slot)}
-                        className={`py-2 text-xs font-bold rounded-xl border transition ${
-                          selectedSlot === slot
-                            ? 'bg-brand-green text-white border-brand-green shadow-sm'
-                            : 'bg-white border-slate-200 text-slate-700 hover:border-emerald-300'
-                        }`}
-                      >
-                        {slot}
-                      </button>
-                    ))}
-                  </div>
-                </div>
 
-                {/* Evening */}
-                <div>
-                  <span className="text-[11px] font-bold text-slate-400 block mb-1.5">Evening</span>
-                  <div className="grid max-h-56 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-4">
-                    {eveningSlots.map((slot) => (
-                      <button
-                        type="button"
-                        key={slot}
-                        onClick={() => setSelectedSlot(slot)}
-                        className={`py-2 text-xs font-bold rounded-xl border transition ${
-                          selectedSlot === slot
-                            ? 'bg-brand-green text-white border-brand-green shadow-sm'
-                            : 'bg-white border-slate-200 text-slate-700 hover:border-emerald-300'
-                        }`}
-                      >
-                        {slot}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </>
-            )}
-
-            {selectedSlot && (
-              <p className="mt-2 text-xs text-brand-green font-bold flex items-center gap-1">
-                <Clock className="w-3.5 h-3.5" /> Selected Slot: {selectedSlot}
-                {extendToHour ? ` – ${selectedEndLabel}` : ''} · {dayText}
-                {extendToHour ? ' (1 hour)' : ''}
-              </p>
-            )}
-          </div>
-
-          {/* 3. Patient Details Form */}
-          <div className="space-y-3 pt-3 border-t border-slate-100">
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
-              3. Patient Details
-            </label>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <input
-                type="text"
-                required
-                placeholder="Patient Full Name"
-                value={patientName}
-                onChange={(e) => setPatientName(e.target.value)}
-                className="w-full text-sm px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-green"
-              />
-              <input
-                type="email"
-                placeholder="Email (Optional — for Mail Card)"
-                value={patientEmail}
-                onChange={(e) => setPatientEmail(e.target.value)}
-                className="w-full text-sm px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-green"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <div className="relative">
-                  <span className="absolute left-3.5 top-2.5 text-xs text-slate-400 font-bold">+91</span>
-                  <input
-                    type="tel"
-                    required
-                    inputMode="numeric"
-                    autoComplete="tel-national"
-                    aria-label="Mobile number"
-                    aria-invalid={Boolean(phoneError)}
-                    aria-describedby={phoneError ? 'booking-phone-error' : undefined}
-                    placeholder="10-digit Mobile Number"
-                    value={patientPhone}
-                    onChange={(e) => {
-                      const next = e.target.value.replace(/\D/g, '').slice(0, 10);
-                      setPatientPhone(next);
-                      if (phoneError && isValidMobile(next)) setPhoneError('');
-                    }}
-                    onBlur={() => {
-                      if (!isValidMobile(patientPhone)) setPhoneError(MOBILE_ERROR);
-                    }}
-                    className={`w-full text-sm pl-12 pr-4 py-2.5 rounded-xl border focus:outline-none focus:ring-2 ${
-                      phoneError
-                        ? 'border-red-400 focus:ring-red-200'
-                        : 'border-slate-200 focus:ring-brand-green'
-                    }`}
-                  />
-                </div>
-                {phoneError && (
-                  <p id="booking-phone-error" role="alert" className="mt-1.5 flex items-center gap-1 text-[11px] font-semibold text-red-600">
-                    <AlertCircle className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    {phoneError}
+                {selectedSlot && (
+                  <p className="text-xs font-bold text-emerald-700 flex items-center gap-1">
+                    <Clock className="h-3.5 w-3.5" />
+                    {formatSlotWhen(selectedSlot.startAt, timezone)} ({durationMinutes} min)
                   </p>
                 )}
               </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <input
-                  type="number"
-                  placeholder="Age (e.g. 28)"
-                  value={patientAge}
-                  onChange={(e) => setPatientAge(e.target.value)}
-                  className="w-full text-sm px-3 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-green"
-                />
-                <select
-                  value={patientGender}
-                  onChange={(e) => setPatientGender(e.target.value)}
-                  className="w-full text-sm px-3 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-green"
-                >
-                  <option>Male</option>
-                  <option>Female</option>
-                  <option>Other</option>
-                </select>
-              </div>
-            </div>
-
-            <input
-              type="text"
-              placeholder="Reason for visit / Symptom (Optional)"
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              className="w-full text-sm px-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-green"
-            />
-
-            <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-[11px] font-medium leading-relaxed text-slate-600">
-              <input
-                type="checkbox"
-                checked={smsConsent}
-                onChange={(e) => setSmsConsent(e.target.checked)}
-                className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-brand-green focus:ring-brand-green"
-              />
-              <span>
-                Send my booking details to this number by SMS and WhatsApp. Only appointment
-                information is shared — never clinical details.
-              </span>
-            </label>
-
-            {submitError && (
-              <p role="alert" className="flex items-start gap-1.5 text-xs font-semibold text-red-600">
-                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                {submitError}
-              </p>
             )}
           </div>
 
-          {/* Submit CTA */}
+          {/* Auth prompt */}
+          {authLoaded && (!user || user.role !== 'PATIENT') && (
+            <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs text-blue-950 flex items-start gap-2">
+              <UserCheck className="h-4 w-4 shrink-0 mt-0.5 text-brand-navy" />
+              <p>
+                Sign in with a patient account to book this consultation.{' '}
+                <Link to="/patient-login" onClick={handleResetAndClose} className="font-bold underline">
+                  Sign in / Register
+                </Link>
+              </p>
+            </div>
+          )}
+
+          {/* Patient details */}
+          <div className="space-y-2.5 pt-2 border-t border-slate-100">
+            <span className="block text-xs font-bold uppercase tracking-wider text-slate-500">
+              2. Patient Details
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <input
+                type="text"
+                required
+                aria-label="Patient full name"
+                placeholder="Full Name"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-slate-200"
+              />
+              <input
+                type="email"
+                required
+                aria-label="Email address"
+                placeholder="Email Address"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-slate-200"
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <input
+                type="tel"
+                required
+                aria-label="Mobile number"
+                placeholder="Phone (e.g. +91 9876543210)"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-slate-200"
+              />
+              <input
+                type="text"
+                aria-label="Reason for visit (optional)"
+                placeholder="Reason (optional)"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-slate-200"
+              />
+            </div>
+          </div>
+
+          {/* Separate consents */}
+          <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-[11px] text-slate-700">
+            <label className="flex items-start gap-2">
+              <input type="checkbox" checked={ageConfirmed} onChange={(e) => setAgeConfirmed(e.target.checked)} className="mt-0.5 h-3.5 w-3.5" />
+              <span>I confirm that I am 18 years or older.</span>
+            </label>
+            <label className="flex items-start gap-2">
+              <input type="checkbox" checked={privacyConsent} onChange={(e) => setPrivacyConsent(e.target.checked)} className="mt-0.5 h-3.5 w-3.5" />
+              <span>I accept the privacy notice for confidential booking.</span>
+            </label>
+            <div className="pt-1 border-t border-slate-200 flex flex-wrap gap-4">
+              <label className="flex items-center gap-1.5">
+                <input type="checkbox" checked={smsConsent} onChange={(e) => setSmsConsent(e.target.checked)} className="h-3.5 w-3.5" />
+                <span>SMS updates (optional)</span>
+              </label>
+              <label className="flex items-center gap-1.5">
+                <input type="checkbox" checked={whatsappConsent} onChange={(e) => setWhatsappConsent(e.target.checked)} className="h-3.5 w-3.5" />
+                <span>WhatsApp updates (optional)</span>
+              </label>
+            </div>
+          </div>
+
+          {submitError && (
+            <p role="alert" className="flex items-start gap-1.5 text-xs font-semibold text-red-600">
+              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              {submitError}
+            </p>
+          )}
+
           <button
             type="submit"
-            disabled={sending}
-            className="w-full py-3.5 rounded-2xl bg-brand-navy hover:bg-brand-navy-dark text-white font-bold text-sm shadow-md transition hover:shadow-glow-navy flex items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-70"
+            disabled={submitting || !bookable || !selectedSlot || !user || user.role !== 'PATIENT'}
+            className="w-full py-3.5 rounded-2xl bg-brand-navy hover:bg-brand-navy-dark text-white font-bold text-sm flex items-center justify-center gap-2 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600"
           >
-            <span>{sending ? 'Confirming appointment…' : 'Confirm Appointment'}</span>
+            <span>
+              {submitting
+                ? 'Holding slot…'
+                : !bookable || days.length === 0
+                  ? 'No Open Slots Available'
+                  : !selectedSlot
+                    ? 'Select a Time Slot'
+                    : 'Hold Slot & Continue'}
+            </span>
             <ArrowRight className="w-4 h-4" />
           </button>
 
           <p className="text-[11px] text-center text-slate-400 flex items-center justify-center gap-1">
             <ShieldCheck className="w-3.5 h-3.5 text-brand-green" />
-            100% Confidential online session (₹{consultFee}). Audio &amp; video options supported in your private room.
+            Verified server-side allocation and payment verification. No local confirmation is saved.
           </p>
         </form>
       )}

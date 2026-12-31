@@ -28,11 +28,12 @@ export const TOMORROW = addDays(TODAY, 1);
 // fall back to the human labels those flows use ("Today (23 Nov)", "24 Nov 2026").
 export function parseAppointmentDate(appointment) {
   if (!appointment) return null;
-  if (appointment.date) {
-    const parsed = new Date(appointment.date);
+  const isoCandidate = appointment.startAt || appointment.date;
+  if (isoCandidate) {
+    const parsed = new Date(isoCandidate);
     if (!Number.isNaN(parsed.getTime())) return startOfDay(parsed);
-    if (/today/i.test(appointment.date)) return startOfDay(new Date());
-    if (/tomorrow/i.test(appointment.date)) return addDays(startOfDay(new Date()), 1);
+    if (/today/i.test(isoCandidate)) return startOfDay(new Date());
+    if (/tomorrow/i.test(isoCandidate)) return addDays(startOfDay(new Date()), 1);
   }
   const label = String(appointment.day || '');
   if (/today/i.test(label)) return startOfDay(new Date());

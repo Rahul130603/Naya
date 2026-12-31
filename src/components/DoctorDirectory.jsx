@@ -13,6 +13,8 @@ import {
 import { DOCTORS, SPECIALTIES } from '../data/healthcareData';
 import { formatTime, hasSavedSchedule, hydrateSchedule, loadSchedule, slotsForDate, subscribeSchedule } from '../lib/practiceSchedule';
 import { getDoctorProfileOverride, hydratePublicDoctors, listPublicDoctors, subscribeRegistry } from '../lib/doctorRegistry';
+import { fetchBookableDoctors, fetchDoctorAvailability } from '../lib/bookingApi';
+import { isDemoBookingPreviewEnabled } from '../lib/demoPreview';
 import MagneticButton from './ui/MagneticButton';
 import ShinyText from './ui/ShinyText';
 
@@ -78,17 +80,23 @@ export default function DoctorDirectory({
   const HeadingTag = headingTag;
   const [searchParams, setSearchParams] = useSearchParams();
   const specialtyParam = searchParams.get('specialty');
+  const doctorParam = searchParams.get('doctor');
   const [filterAvailability, setFilterAvailability] = useState('all'); // all | today | tomorrow
-  const [sortBy, setSortBy] = useState('rating'); // rating | experience | fee
+  const [sortBy, setSortBy] = useState('experience'); // experience | fee
 
+  // Always synchronize filter state with URL so stale filters never persist across navigations.
   useEffect(() => {
-    if (specialtyParam === null) return;
-    setSelectedSpecialty(resolveSpecialtyParam(specialtyParam));
-  }, [specialtyParam, setSelectedSpecialty]);
+    if (doctorParam) {
+      setSelectedSpecialty('All');
+      return;
+    }
+    setSelectedSpecialty(specialtyParam === null ? 'All' : resolveSpecialtyParam(specialtyParam));
+  }, [specialtyParam, doctorParam, setSelectedSpecialty]);
 
   const handleSpecialtyChange = (nextSpecialty) => {
     setSelectedSpecialty(nextSpecialty);
     const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete('doctor');
     if (!nextSpecialty || nextSpecialty === 'All') {
       nextParams.delete('specialty');
     } else {
@@ -97,9 +105,20 @@ export default function DoctorDirectory({
     setSearchParams(nextParams, { replace: true, state: null });
   };
 
+  const handleClearDoctorFilter = () => {
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete('doctor');
+    nextParams.delete('specialty');
+    setSelectedSpecialty('All');
+    setSearchParams(nextParams, { replace: true, state: null });
+  };
+
   // Approved clinicians live in the local registry & shared backend registry.
   const [registryVersion, setRegistryVersion] = useState(0);
   const [scheduleVersion, setScheduleVersion] = useState(0);
+  const [serverDoctors, setServerDoctors] = useState([]);
+  const [serverAvailMap, setServerAvailMap] = useState({});
+  const [serverError, setServerError] = useState('');
   useEffect(() => {
     void hydratePublicDoctors();
     return subscribeRegistry(() => setRegistryVersion((value) => value + 1));
@@ -107,19 +126,88 @@ export default function DoctorDirectory({
   useEffect(() => subscribeSchedule(() => setScheduleVersion((value) => value + 1)), []);
   void scheduleVersion;
 
+  // Fetch verified, non-demo bookable doctors and their live server availability.
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const res = await fetchBookableDoctors();
+      if (!active) return;
+      if (!res.ok) {
+        setServerDoctors([]);
+        setServerAvailMap({});
+        setServerError(res.message || 'Live verified doctors could not be loaded.');
+        return;
+      }
+      setServerError('');
+      setServerDoctors(res.doctors);
+      const entries = await Promise.all(
+        res.doctors.map(async (doc) => {
+          const mode = doc.onlineEnabled ? 'ONLINE' : 'IN_PERSON';
+          const avail = await fetchDoctorAvailability(doc.slug, mode, 14);
+          return [doc.id, avail];
+        }),
+      );
+      if (!active) return;
+      const nextMap = {};
+      for (const [id, avail] of entries) nextMap[id] = avail;
+      setServerAvailMap(nextMap);
+    })();
+    return () => { active = false; };
+  }, []);
+
+  const mappedServerDoctors = useMemo(() => (
+    serverDoctors.map((doc) => {
+      const feeRupees = typeof doc.feePaise === 'number' ? Math.round(doc.feePaise / 100) : 0;
+      return {
+        id: doc.id,
+        slug: doc.slug,
+        name: doc.name,
+        specialty: doc.specializations?.[0]?.name || doc.title || 'Clinical Sexologist',
+        degree: doc.title || 'Verified Specialist',
+        experience: Number(doc.experienceYears) || 0,
+        rating: doc.rating ?? null,
+        reviewsCount: Number(doc.reviewCount) || 0,
+        isRegistry: true,
+        isServerBookable: true,
+        isDemo: false,
+        verified: true,
+        city: doc.city || 'Chennai',
+        area: '',
+        clinicName: doc.clinicName || 'Nayacura Online Telehealth',
+        clinicAddress: doc.city || 'Chennai',
+        fee: feeRupees,
+        videoFee: feeRupees,
+        feePaise: doc.feePaise,
+        timezone: doc.timezone || 'Asia/Kolkata',
+        onlineEnabled: Boolean(doc.onlineEnabled),
+        inPersonEnabled: Boolean(doc.inPersonEnabled),
+        photo: doc.photoUrl || initialsAvatar(doc.name),
+        languages: Array.isArray(doc.languages) && doc.languages.length ? doc.languages : ['English'],
+        about: doc.bio || `${doc.name} is a verified clinician on Nayacura.`,
+        services: ['Confidential Consultation', 'Verified Live Schedule'],
+      };
+    })
+  ), [serverDoctors]);
+
   const registryDoctors = useMemo(() => {
     void registryVersion;
+    const serverNames = new Set(mappedServerDoctors.map((d) => normalizeText(d.name)));
     const accounts = listPublicDoctors();
     return accounts
-      .filter((account) => !DOCTORS.some((doc) => doc.name.toLowerCase() === account.name.toLowerCase()))
+      .filter((account) =>
+        !DOCTORS.some((doc) => doc.name.toLowerCase() === account.name.toLowerCase()) &&
+        !serverNames.has(normalizeText(account.name)),
+      )
       .map((account) => ({
         id: account.id,
         name: account.name,
         specialty: account.specialty || 'Clinical Sexologist',
-        degree: [account.qualifications, account.university].filter(Boolean).join(' · ') || 'MBBS, Sexual Medicine',
-        experience: parseInt(String(account.experience || ''), 10) || 10,
-        rating: 98,
+        degree: [account.qualifications, account.university].filter(Boolean).join(' · '),
+        experience: parseInt(String(account.experience || ''), 10) || 0,
+        rating: null,
         reviewsCount: 0,
+        isRegistry: true,
+        isServerBookable: false,
         city: account.city || 'Chennai',
         area: '',
         clinicName: account.clinicName || account.clinic || 'Nayacura Partner Clinic',
@@ -130,83 +218,77 @@ export default function DoctorDirectory({
         languages: parseLanguages(account.languages),
         about: account.about || `${account.name} is a verified ${account.specialty || 'sexual wellness specialist'} serving patients in ${account.city || 'Chennai'} with confidential, judgment-free care.`,
         services: ['Confidential Consultation', 'Private Follow-up'],
-        availableToday: true,
-        slots: {
-          today: ['10:00 AM', '11:00 AM', '04:00 PM', '05:00 PM'],
-          tomorrow: ['10:30 AM', '12:00 PM', '03:00 PM', '06:00 PM'],
-        },
       }));
-  }, [registryVersion]);
-
-  // Pull published schedules so availability matches what the doctor saved.
-  useEffect(() => {
-    [...registryDoctors, ...DOCTORS].forEach((doc) => {
-      void hydrateSchedule(doc.name);
-    });
-  }, [registryDoctors]);
-
-  const slotsForTargetDay = (schedule, target) => {
-    const primary = slotsForDate(schedule, target, 'online');
-    if (primary.length > 0) {
-      return primary.some((slot) => slot.selected) ? primary : primary.slice(0, 4);
-    }
-    return [];
-  };
+  }, [registryVersion, mappedServerDoctors]);
 
   /**
-   * Slot pills & availability state for a card. When the clinician has published
-   * a practice schedule we show their real saved slots; otherwise the curated
-   * demo times are used.
+   * Authoritative availability resolution:
+   * - Verified non-demo server doctors use live `/api/doctors/:slug/availability`.
+   * - Static/demo and unverified local entries fail closed with zero slots.
    */
   const resolveCardAvailability = (doc) => {
-    if (!hasSavedSchedule(doc.name)) {
-      const base = doc.availableToday ? doc.slots.today : doc.slots.tomorrow;
+    if (doc?.isServerBookable) {
+      const avail = serverAvailMap[doc.id];
+      if (!avail || !avail.ok || avail.bookable === false || !Array.isArray(avail.days) || avail.days.length === 0) {
+        return {
+          availableToday: false,
+          hasPublishedSchedule: false,
+          dayLabel: 'Schedule not published yet',
+          slots: [],
+        };
+      }
+      const firstDay = avail.days[0];
+      const todayIso = new Intl.DateTimeFormat('en-CA', { timeZone: avail.timezone || 'Asia/Kolkata' }).format(new Date());
       return {
-        availableToday: doc.availableToday,
-        dayLabel: doc.availableToday ? 'Today' : 'Tomorrow',
-        slots: base.slice(0, 4).map((label) => ({ label, extended: false })),
-      };
-    }
-    const schedule = loadSchedule(doc.name);
-    const today = new Date();
-    const todaySlots = slotsForTargetDay(schedule, today);
-    if (todaySlots.length > 0) {
-      return {
-        availableToday: true,
-        dayLabel: 'Today',
-        slots: todaySlots,
-      };
-    }
-    const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
-    const tomorrowSlots = slotsForTargetDay(schedule, tomorrow);
-    if (tomorrowSlots.length > 0) {
-      return {
-        availableToday: false,
-        dayLabel: 'Tomorrow',
-        slots: tomorrowSlots,
+        availableToday: firstDay.date === todayIso,
+        hasPublishedSchedule: true,
+        dayLabel: firstDay.shortLabel || firstDay.label || firstDay.date,
+        slots: (firstDay.slots || []).map((s) => ({
+          label: s.label,
+          startAt: s.startAt,
+          endAt: s.endAt,
+        })),
       };
     }
     return {
       availableToday: false,
-      dayLabel: 'Today',
+      hasPublishedSchedule: false,
+      dayLabel: 'Availability paused',
       slots: [],
     };
   };
 
-  // Filter Doctors (merge any locally saved clinician profile/photo overrides)
-  const filteredDoctors = [...registryDoctors, ...DOCTORS].map((doc) => {
-    const override = getDoctorProfileOverride(doc.email, doc.name);
-    if (!override) return doc;
-    return {
-      ...doc,
-      specialty: override.specialty || doc.specialty,
-      clinicName: override.clinicName || override.clinic || doc.clinicName,
-      city: override.city || doc.city,
-      videoFee: override.videoFee ? Number(override.videoFee) : doc.videoFee,
-      about: override.about || doc.about,
-      photo: override.photoUrl || doc.photo,
-    };
-  }).filter((doc) => {
+  // Verified server doctors come first; static demo cards follow and remain strictly unbookable.
+  const serverIds = new Set(mappedServerDoctors.map((d) => String(d.id)));
+  const serverSlugs = new Set(mappedServerDoctors.map((d) => String(d.slug || '')));
+  const localMerged = [...registryDoctors, ...DOCTORS]
+    .filter((doc) => !serverIds.has(String(doc.id)) && !(doc.slug && serverSlugs.has(String(doc.slug))))
+    .map((doc) => {
+      const override = getDoctorProfileOverride(doc.email, doc.name);
+      if (!override) return doc;
+      return {
+        ...doc,
+        specialty: override.specialty || doc.specialty,
+        clinicName: override.clinicName || override.clinic || doc.clinicName,
+        city: override.city || doc.city,
+        videoFee: override.videoFee ? Number(override.videoFee) : doc.videoFee,
+        about: override.about || doc.about,
+        photo: override.photoUrl || doc.photo,
+      };
+    });
+  const allDoctors = [...mappedServerDoctors, ...localMerged];
+  void serverError;
+
+  // Actual counts derived from the live merged directory (never hardcoded placeholder numbers)
+  const getSpecialtyCount = (specialtyName) =>
+    allDoctors.filter((doc) => matchesSpecialty(doc.specialty, specialtyName)).length;
+
+  // Filter Doctors
+  const filteredDoctors = allDoctors.filter((doc) => {
+    // Authoritative exact stable ID filter when linked from a verified Q&A answer
+    if (doctorParam) {
+      return String(doc.id || '').trim() === doctorParam.trim();
+    }
     // Specialty filter
     if (selectedSpecialty && selectedSpecialty !== 'All') {
       if (!matchesSpecialty(doc.specialty, selectedSpecialty)) {
@@ -219,9 +301,9 @@ export default function DoctorDirectory({
     }
     return true;
   }).sort((a, b) => {
-    if (sortBy === 'rating') return b.rating - a.rating;
-    if (sortBy === 'experience') return b.experience - a.experience;
-    if (sortBy === 'fee') return a.fee - b.fee;
+    if (sortBy === 'rating') return (b.rating || 0) - (a.rating || 0);
+    if (sortBy === 'experience') return (b.experience || 0) - (a.experience || 0);
+    if (sortBy === 'fee') return (a.fee || 0) - (b.fee || 0);
     return 0;
   });
 
@@ -255,7 +337,7 @@ export default function DoctorDirectory({
             </HeadingTag>
             
             <p className="mt-2.5 text-slate-700 font-semibold text-sm sm:text-base leading-relaxed">
-              Consult verified European Board &amp; MCI certified sexologists online via confidential video or audio call with zero waiting time.
+              Consult sexual wellness, rehabilitation, and psychiatry specialists online via confidential video or audio call.
             </p>
 
             <div className="mt-6 flex flex-wrap items-center gap-4">
@@ -268,7 +350,7 @@ export default function DoctorDirectory({
               </MagneticButton>
               <div className="flex items-center gap-2 text-xs font-bold text-slate-700 bg-white px-4 py-2.5 rounded-2xl border border-emerald-200 shadow-sm">
                 <ShieldCheck className="w-4 h-4 text-[#16A34A]" />
-                <span>MCI &amp; European Board Certified</span>
+                <span>Credential Review Process</span>
               </div>
               <div className="flex items-center gap-2 text-xs font-bold text-slate-700 bg-white px-4 py-2.5 rounded-2xl border border-emerald-200 shadow-sm">
                 <Lock className="w-4 h-4 text-[#16A34A]" />
@@ -283,16 +365,24 @@ export default function DoctorDirectory({
           <div className="flex items-center gap-2.5 min-w-max">
             <button
               onClick={() => handleSpecialtyChange('All')}
-              className={`px-4 py-2 rounded-full text-xs font-bold transition shadow-sm ${
+              className={`px-4 py-2 rounded-full text-xs font-bold transition shadow-sm flex items-center gap-1.5 ${
                 !selectedSpecialty || selectedSpecialty === 'All'
                   ? 'bg-brand-navy text-white shadow-md'
                   : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
               }`}
             >
-              All Specialists
+              <span>All Specialists</span>
+              <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                !selectedSpecialty || selectedSpecialty === 'All'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-slate-100 text-slate-500'
+              }`}>
+                {allDoctors.length}
+              </span>
             </button>
             {SPECIALTIES.map((spec) => {
               const isSelected = selectedSpecialty === spec.name;
+              const liveCount = getSpecialtyCount(spec.name);
               return (
                 <button
                   key={spec.id}
@@ -307,13 +397,31 @@ export default function DoctorDirectory({
                   <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
                     isSelected ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'
                   }`}>
-                    {spec.doctorCount}
+                    {liveCount}
                   </span>
                 </button>
               );
             })}
           </div>
         </div>
+
+        {/* Active Single-Doctor Filter Banner */}
+        {doctorParam && (
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/80 px-5 py-3 text-xs">
+            <span className="font-bold text-[#0B3B82]">
+              {filteredDoctors.length > 0
+                ? `Showing selected specialist: ${filteredDoctors[0].name}`
+                : 'Selected specialist profile could not be found in the current directory.'}
+            </span>
+            <button
+              type="button"
+              onClick={handleClearDoctorFilter}
+              className="rounded-full bg-[#0B3B82] px-4 py-1.5 font-bold text-white transition hover:bg-[#072658]"
+            >
+              Show all specialists
+            </button>
+          </div>
+        )}
 
         {/* Filter Controls Bar */}
         <div className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-sm mb-8 flex flex-wrap items-center justify-between gap-4">
@@ -349,7 +457,6 @@ export default function DoctorDirectory({
               aria-label="Sort specialists"
               className="min-w-0 flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-green"
             >
-              <option value="rating">Patient Rating (High to Low)</option>
               <option value="experience">Experience (High to Low)</option>
               <option value="fee">Consultation Fee (Low to High)</option>
             </select>
@@ -400,19 +507,30 @@ export default function DoctorDirectory({
                         }}
                         className="h-20 w-20 rounded-2xl border-2 border-slate-100 object-cover shadow-md transition duration-300 group-hover:scale-[1.02] sm:h-28 sm:w-28"
                       />
-                      <span className="absolute -bottom-1.5 -right-1.5 grid place-items-center rounded-full bg-brand-green p-1 text-white shadow-md ring-2 ring-white">
-                        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      </span>
+                      {doc.isRegistry && (
+                        <span
+                          title="Enrolled clinician profile"
+                          className="absolute -bottom-1.5 -right-1.5 grid place-items-center rounded-full bg-brand-green p-1 text-white shadow-md ring-2 ring-white"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </span>
+                      )}
                     </div>
 
                     <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5 md:flex-none">
-                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold leading-none text-brand-green-dark">
-                        <ThumbsUp className="h-3 w-3 text-brand-green" aria-hidden="true" />
-                        {doc.reviewsCount > 0 ? `${doc.rating}% (${doc.reviewsCount} Stories)` : 'Newly verified'}
+                      <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold leading-none text-slate-600">
+                        <ThumbsUp className="h-3 w-3 text-slate-500" aria-hidden="true" />
+                        {doc.isRegistry
+                          ? doc.reviewsCount > 0
+                            ? `${doc.rating}% (${doc.reviewsCount} Stories)`
+                            : 'No patient reviews yet'
+                          : 'Demo profile · Reviews not live'}
                       </span>
-                      <span className="text-xs font-semibold text-slate-500">
-                        {doc.experience} Years Experience
-                      </span>
+                      {doc.experience > 0 && (
+                        <span className="text-xs font-semibold text-slate-500">
+                          {doc.experience} Years Experience
+                        </span>
+                      )}
                     </div>
                   </div>
 
@@ -472,8 +590,10 @@ export default function DoctorDirectory({
                         <div className="min-w-0">
                           {availability.availableToday ? (
                             <span className="font-bold text-emerald-600">Available Today (Private Online Room)</span>
-                          ) : (
+                          ) : availability.hasPublishedSchedule ? (
                             <span className="font-bold text-amber-600">Next Available {availability.dayLabel}</span>
+                          ) : (
+                            <span className="font-bold text-slate-600">Schedule not published yet</span>
                           )}
                           <p className="text-slate-500">
                             Languages: {doc.languages.join(', ')}
@@ -495,7 +615,9 @@ export default function DoctorDirectory({
                     <div className="mt-5 border-t border-slate-100 pt-4">
                       <div className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                         <Calendar className="h-3.5 w-3.5 text-brand-green" />
-                        Online Slots for {availability.dayLabel}
+                        {availability.hasPublishedSchedule
+                          ? `Online Slots for ${availability.dayLabel}`
+                          : 'Online Slot Schedule'}
                       </div>
                       <div className="grid grid-cols-4 gap-1.5 sm:flex sm:flex-wrap sm:gap-2">
                         {availability.slots.slice(0, 8).map((slot, idx) => (
@@ -513,19 +635,49 @@ export default function DoctorDirectory({
                         )}
                       </div>
                       {availability.slots.length === 0 && (
-                        <p className="text-[11px] text-slate-400">No slots published for this day.</p>
+                        <p className="text-[11px] text-slate-500">
+                          {availability.hasPublishedSchedule
+                            ? 'No slots published for this day.'
+                            : 'This clinician has not published a live schedule yet.'}
+                        </p>
                       )}
                     </div>
 
-                    {/* Action Button */}
                     <div className="mt-5 flex flex-col gap-2.5 sm:mt-6 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
-                      <button
-                        onClick={() => onBookAppointment(doc, 'online')}
-                        className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-brand-navy px-6 py-2.5 text-xs font-bold text-white shadow-md transition hover:bg-brand-navy-dark hover:shadow-glow-navy sm:flex-none"
-                      >
-                        <Calendar className="h-4 w-4 text-brand-green-light" aria-hidden="true" />
-                        <span>Book Online Consultation</span>
-                      </button>
+                      {doc.isServerBookable && availability.hasPublishedSchedule && availability.slots.length > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => onBookAppointment?.(doc, 'online')}
+                          className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-brand-navy px-6 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-brand-navy-dark sm:flex-none"
+                        >
+                          <Calendar className="h-4 w-4" aria-hidden="true" />
+                          <span>Book Online Consultation</span>
+                        </button>
+                      ) : isDemoBookingPreviewEnabled() && !doc.isServerBookable ? (
+                        <button
+                          type="button"
+                          onClick={() => onBookAppointment?.(doc, 'online')}
+                          className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-brand-navy px-6 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-brand-navy-dark sm:flex-none"
+                        >
+                          <Calendar className="h-4 w-4" aria-hidden="true" />
+                          <span>Book Online Consultation</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled
+                          className="flex min-h-11 flex-1 cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-slate-200 px-6 py-2.5 text-xs font-bold text-slate-600 sm:flex-none"
+                        >
+                          <Calendar className="h-4 w-4" aria-hidden="true" />
+                          <span>
+                            {doc.isServerBookable
+                              ? 'No Open Slots Available'
+                              : !doc.isRegistry
+                                ? 'Demo Profile — Booking Unavailable'
+                                : 'Live Booking Unavailable'}
+                          </span>
+                        </button>
+                      )}
                     </div>
 
                   </div>

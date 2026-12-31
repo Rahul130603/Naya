@@ -55,7 +55,7 @@ const reviewSchema = z.object({
 
 function isSerializationConflict(error: unknown) {
   const code = (error as { code?: string })?.code;
-  return code === 'P2034' || code === '40001';
+  return code === 'P2034' || code === '40001' || code === 'P2002';
 }
 
 async function lockDoctorForAllocation(tx: unknown, doctorId: string) {
@@ -170,9 +170,12 @@ appointmentsRouter.post(
       throw new ForbiddenError('Only patient accounts can book consultations.');
     }
     const body = req.body as {
-      doctorSlug: string;
+      doctorId?: string;
+      doctorSlug?: string;
       mode: 'ONLINE' | 'IN_PERSON';
       startAt: string;
+      durationMinutes?: number;
+      idempotencyKey?: string;
       serviceSlug?: string;
       fullName: string;
       email: string;
@@ -180,10 +183,30 @@ appointmentsRouter.post(
       reason?: string;
       communicationPreference: string;
     };
+    const headerIdempotencyKey =
+      typeof req.header('Idempotency-Key') === 'string'
+        ? req.header('Idempotency-Key')!.trim()
+        : '';
+    const idempotencyKey = (headerIdempotencyKey || body.idempotencyKey || '').slice(0, 128);
+
+    const doctorWhere = body.doctorId
+      ? {
+          id: body.doctorId,
+          ...(body.doctorSlug ? { slug: body.doctorSlug } : {}),
+          verified: true,
+          status: 'VERIFIED',
+          user: { deletedAt: null },
+        }
+      : {
+          slug: body.doctorSlug,
+          verified: true,
+          status: 'VERIFIED',
+          user: { deletedAt: null },
+        };
 
     const [doctor, patient] = await Promise.all([
       prisma.doctorProfile.findFirst({
-        where: { slug: body.doctorSlug, verified: true, status: 'VERIFIED' },
+        where: doctorWhere,
         include: { user: true, availabilities: true, clinics: true },
       }),
       prisma.patientProfile.findUnique({ where: { userId: req.user!.id } }),
@@ -209,6 +232,7 @@ appointmentsRouter.post(
       timezone: doctor.timezone,
       startAt: body.startAt,
       mode: body.mode,
+      durationMinutes: body.durationMinutes,
     });
     if (!slot.valid) throw new ValidationError({ startAt: [slot.reason] });
 
@@ -231,10 +255,36 @@ appointmentsRouter.post(
       },
     });
 
+    const idempotencyNote = idempotencyKey ? `idempotency:${idempotencyKey}` : null;
     let appointment;
+    let replayed = false;
     try {
-      appointment = await prisma.$transaction(async (tx) => {
+      const txResult = await prisma.$transaction(async (tx) => {
         await lockDoctorForAllocation(tx, doctor.id);
+        const now = new Date();
+        if (idempotencyNote) {
+          const existing = await tx.appointment.findFirst({
+            where: {
+              patientId: patient.id,
+              doctorId: doctor.id,
+              mode: body.mode,
+              startAt: slot.startAt,
+              endAt: slot.endAt,
+              OR: [
+                { status: { in: ['CONFIRMED', 'IN_PROGRESS'] } },
+                { status: 'PENDING_PAYMENT', holdExpiresAt: { gt: now } },
+              ],
+              statusHistory: {
+                some: { note: idempotencyNote },
+              },
+            },
+            include: appointmentInclude,
+          });
+          if (existing) {
+            return { appointment: existing, replayed: true };
+          }
+        }
+
         const conflict = await tx.appointment.findFirst({
           where: {
             doctorId: doctor.id,
@@ -242,14 +292,14 @@ appointmentsRouter.post(
             endAt: { gt: slot.startAt },
             OR: [
               { status: { in: ['CONFIRMED', 'IN_PROGRESS'] } },
-              { status: 'PENDING_PAYMENT', holdExpiresAt: { gt: new Date() } },
+              { status: 'PENDING_PAYMENT', holdExpiresAt: { gt: now } },
             ],
           },
           select: { id: true },
         });
         if (conflict) throw new ConflictError();
 
-        return tx.appointment.create({
+        const created = await tx.appointment.create({
           data: {
             bookingId: booking,
             patientId: patient.id,
@@ -269,7 +319,7 @@ appointmentsRouter.post(
             statusHistory: {
               create: {
                 status: 'PENDING_PAYMENT',
-                note: 'Slot held for secure payment.',
+                note: idempotencyNote || 'Slot held for secure payment.',
                 changedBy: req.user!.id,
               },
             },
@@ -285,11 +335,31 @@ appointmentsRouter.post(
           },
           include: appointmentInclude,
         });
+        return { appointment: created, replayed: false };
       });
+      appointment = txResult.appointment;
+      replayed = txResult.replayed;
     } catch (error) {
       if (error instanceof ConflictError) throw error;
       if (isSerializationConflict(error)) throw new ConflictError();
       throw error;
+    }
+
+    if (replayed) {
+      res.status(200).json({
+        appointment: serializeAppointment(appointment, 'PATIENT'),
+        payment: {
+          provider: appointment.payment?.provider || 'DEMO',
+          providerOrderId: appointment.payment?.providerOrderId || null,
+          keyId: env.razorpayConfigured ? env.RAZORPAY_KEY_ID || null : null,
+          amountPaise: appointment.payment?.totalPaise || totalPaise,
+          mode: appointment.payment?.provider === 'DEMO' ? 'demo' : 'live',
+          holdExpiresAt: appointment.holdExpiresAt?.toISOString() || null,
+        },
+        replayed: true,
+        message: 'Existing booking hold returned safely.',
+      });
+      return;
     }
 
     try {
@@ -439,38 +509,97 @@ appointmentsRouter.post(
       nextStatus = 'PAID';
     }
 
+    if (appointment.status !== 'PENDING_PAYMENT') {
+      throw new AppError(
+        'This appointment is no longer awaiting payment.',
+        409,
+        'APPOINTMENT_NOT_PENDING',
+      );
+    }
+    if (appointment.holdExpiresAt && appointment.holdExpiresAt <= new Date()) {
+      throw new AppError(
+        'This booking hold expired. Please choose a new time.',
+        409,
+        'HOLD_EXPIRED',
+      );
+    }
+
     const updated = await prisma.$transaction(async (tx) => {
-      await tx.payment.update({
-        where: { id: appointment.payment!.id },
+      await lockDoctorForAllocation(tx, appointment.doctorId);
+      const current = await tx.appointment.findUnique({
+        where: { id: appointment.id },
+        include: appointmentInclude,
+      });
+      if (!current || !current.payment) throw new NotFoundError('Payment record not found.');
+      if (current.payment.status === 'PAID' || current.payment.status === 'DEMO_PAID') {
+        return current;
+      }
+      if (current.status !== 'PENDING_PAYMENT') {
+        throw new AppError(
+          'This appointment is no longer awaiting payment.',
+          409,
+          'APPOINTMENT_NOT_PENDING',
+        );
+      }
+      const now = new Date();
+      if (current.holdExpiresAt && current.holdExpiresAt <= now) {
+        throw new AppError(
+          'This booking hold expired. Please choose a new time.',
+          409,
+          'HOLD_EXPIRED',
+        );
+      }
+      const overlap = await tx.appointment.findFirst({
+        where: {
+          id: { not: current.id },
+          doctorId: current.doctorId,
+          startAt: { lt: current.endAt },
+          endAt: { gt: current.startAt },
+          OR: [
+            { status: { in: ['CONFIRMED', 'IN_PROGRESS'] } },
+            { status: 'PENDING_PAYMENT', holdExpiresAt: { gt: now } },
+          ],
+        },
+        select: { id: true },
+      });
+      if (overlap) throw new ConflictError();
+
+      const payChanged = await tx.payment.updateMany({
+        where: { id: current.payment.id, status: 'CREATED' },
         data: {
           status: nextStatus,
-          paidAt: new Date(),
+          paidAt: now,
           providerPaymentId: body.razorpay_payment_id || null,
           providerSignature: body.razorpay_signature || null,
         },
       });
-      await tx.appointment.update({
-        where: { id: appointment.id },
+      if (!payChanged.count) throw new ConflictError();
+
+      const apptChanged = await tx.appointment.updateMany({
+        where: { id: current.id, status: 'PENDING_PAYMENT' },
         data: {
           status: 'CONFIRMED',
           holdExpiresAt: null,
-          statusHistory: {
-            create: {
-              status: 'CONFIRMED',
-              note:
-                nextStatus === 'DEMO_PAID'
-                  ? 'Demo payment completed; appointment confirmed.'
-                  : 'Payment verified; appointment confirmed.',
-              changedBy: req.user!.id,
-            },
-          },
+        },
+      });
+      if (!apptChanged.count) throw new ConflictError();
+
+      await tx.appointmentStatusHistory.create({
+        data: {
+          appointmentId: current.id,
+          status: 'CONFIRMED',
+          note:
+            nextStatus === 'DEMO_PAID'
+              ? 'Demo payment completed; appointment confirmed.'
+              : 'Payment verified; appointment confirmed.',
+          changedBy: req.user!.id,
         },
       });
       await tx.consultation.upsert({
-        where: { appointmentId: appointment.id },
+        where: { appointmentId: current.id },
         create: {
-          appointmentId: appointment.id,
-          roomName: appointment.videoRoomName || `nayacura-${randomToken(10).toLowerCase()}`,
+          appointmentId: current.id,
+          roomName: current.videoRoomName || `nayacura-${randomToken(10).toLowerCase()}`,
         },
         update: {},
       });
@@ -479,11 +608,11 @@ appointmentsRouter.post(
           userId: req.user!.id,
           type: 'BOOKING_CONFIRMED',
           title: 'Your consultation is confirmed',
-          body: `Booking ${appointment.bookingId} with ${appointment.doctor.user.name}. Open your dashboard for details.`,
+          body: `Booking ${current.bookingId} with ${current.doctor.user.name}. Open your dashboard for details.`,
         },
       });
       return tx.appointment.findUniqueOrThrow({
-        where: { id: appointment.id },
+        where: { id: current.id },
         include: appointmentInclude,
       });
     });
@@ -713,11 +842,16 @@ appointmentsRouter.post(
     if (appointment.startAt <= new Date()) {
       throw new ValidationError({ startAt: ['Past appointments cannot be rescheduled.'] });
     }
+    const existingDurationMinutes = Math.max(
+      10,
+      Math.round((appointment.endAt.getTime() - appointment.startAt.getTime()) / 60_000),
+    );
     const slot = await validateBookingSlot({
       doctorId: appointment.doctorId,
       timezone: appointment.doctor.timezone,
       startAt: req.body.startAt,
       mode: appointment.mode as 'ONLINE' | 'IN_PERSON',
+      durationMinutes: existingDurationMinutes,
     });
     if (!slot.valid) throw new ValidationError({ startAt: [slot.reason] });
 

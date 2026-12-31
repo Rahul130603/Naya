@@ -9,6 +9,6 @@ export default defineConfig({
     fileParallelism: false,
     testTimeout: 120_000,
     hookTimeout: 180_000,
-    include: ['tests/pg-race-guard.test.ts', 'tests/pg-race.test.ts'],
+    include: ['tests/pg-race-guard.test.ts', 'tests/pg-race.test.ts', 'tests/pg-booking-e2e.test.ts'],
   },
 });

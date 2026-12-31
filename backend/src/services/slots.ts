@@ -8,6 +8,7 @@ export type Slot = {
   endAt: string;
   mode: 'ONLINE' | 'IN_PERSON';
   label: string;
+  slotMinutes: number;
 };
 
 export type AvailabilityDay = {
@@ -88,6 +89,7 @@ export async function getAvailability(
           endAt: endAt.toUTC().toISO() as string,
           mode,
           label: start.toFormat('h:mm a'),
+          slotMinutes: window.slotMinutes,
         });
       }
     }
@@ -124,14 +126,18 @@ export async function validateBookingSlot(input: {
   timezone: string;
   startAt: string;
   mode: 'ONLINE' | 'IN_PERSON';
+  durationMinutes?: number;
 }) {
   const parsed = DateTime.fromISO(input.startAt, { setZone: true });
   if (!parsed.isValid) {
     return { valid: false as const, reason: 'Please choose a valid appointment time.' };
   }
   const zone = input.timezone || 'Asia/Kolkata';
-  const local = parsed.setZone(zone);
   const now = DateTime.now().setZone(zone);
+  if (!now.isValid) {
+    return { valid: false as const, reason: 'Clinician timezone configuration is invalid.' };
+  }
+  const local = parsed.setZone(zone);
   if (local <= now.plus({ hours: 2 })) {
     return { valid: false as const, reason: 'Please choose a time at least two hours from now.' };
   }
@@ -145,27 +151,38 @@ export async function validateBookingSlot(input: {
     where: { doctorId: input.doctorId, weekday, active: true },
   });
 
-  const matching = windows.find(
-    (window) =>
+  const matching = windows.find((window) => {
+    const duration = input.durationMinutes ?? window.slotMinutes;
+    if (
+      !Number.isInteger(duration) ||
+      duration < window.slotMinutes ||
+      duration > 120 ||
+      duration % window.slotMinutes !== 0
+    ) {
+      return false;
+    }
+    return (
       modeAllowed(window.mode, input.mode) &&
       minute >= window.startMinute &&
-      minute + window.slotMinutes <= window.endMinute &&
-      (minute - window.startMinute) % window.slotMinutes === 0,
-  );
+      minute + duration <= window.endMinute &&
+      (minute - window.startMinute) % window.slotMinutes === 0
+    );
+  });
 
   if (!matching) {
     return {
       valid: false as const,
-      reason: 'That time is outside the clinician’s available consultation hours.',
+      reason: 'That time or duration is outside the clinician’s available consultation hours.',
     };
   }
 
-  const end = local.plus({ minutes: matching.slotMinutes });
+  const durationMinutes = input.durationMinutes ?? matching.slotMinutes;
+  const end = local.plus({ minutes: durationMinutes });
   return {
     valid: true as const,
     startAt: local.toUTC().toJSDate(),
     endAt: end.toUTC().toJSDate(),
-    slotMinutes: matching.slotMinutes,
+    slotMinutes: durationMinutes,
   };
 }
 

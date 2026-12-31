@@ -74,6 +74,7 @@ export const doctorQuerySchema = z.object({
   minExperience: z.coerce.number().min(0).max(60).optional(),
   maxFee: z.coerce.number().min(0).max(10000000).optional(),
   availability: z.enum(['ANY', 'TODAY', 'THIS_WEEK']).optional(),
+  bookable: z.enum(['true', 'false']).optional(),
   search: z.string().trim().max(100).optional(),
   sort: z.enum(['recommended', 'experience', 'fee_low', 'fee_high', 'earliest']).optional(),
   page: z.coerce.number().min(1).max(100).default(1),
@@ -85,28 +86,36 @@ export const availabilityQuerySchema = z.object({
   days: z.coerce.number().min(1).max(45).default(21),
 });
 
-export const createAppointmentSchema = z.object({
-  doctorSlug: z.string().min(1).max(100),
-  mode: z.enum(['ONLINE', 'IN_PERSON']),
-  startAt: z.string().datetime({ offset: true }),
-  serviceSlug: z.string().max(100).optional(),
-  fullName: name,
-  email,
-  phone: z
-    .string()
-    .trim()
-    .min(7, 'Please enter a contact number.')
-    .max(20)
-    .regex(/^[+0-9()\-\s]+$/, 'Please use a valid phone number format.'),
-  ageConfirmed: z.literal(true, {
-    errorMap: () => ({ message: 'You must confirm that you are 18 or older.' }),
-  }),
-  reason: z.string().trim().max(600).optional(),
-  communicationPreference: z.enum(['EMAIL', 'SMS', 'WHATSAPP']).default('EMAIL'),
-  consent: z.literal(true, {
-    errorMap: () => ({ message: 'Please provide consent to proceed.' }),
-  }),
-});
+export const createAppointmentSchema = z
+  .object({
+    doctorId: z.string().trim().min(1).max(100).optional(),
+    doctorSlug: z.string().trim().min(1).max(100).optional(),
+    mode: z.enum(['ONLINE', 'IN_PERSON']),
+    startAt: z.string().datetime({ offset: true }),
+    durationMinutes: z.number().int().min(10).max(120).optional(),
+    serviceSlug: z.string().max(100).optional(),
+    idempotencyKey: z.string().trim().min(8).max(128).optional(),
+    fullName: name,
+    email,
+    phone: z
+      .string()
+      .trim()
+      .min(7, 'Please enter a contact number.')
+      .max(20)
+      .regex(/^[+0-9()\-\s]+$/, 'Please use a valid phone number format.'),
+    ageConfirmed: z.literal(true, {
+      errorMap: () => ({ message: 'You must confirm that you are 18 or older.' }),
+    }),
+    reason: z.string().trim().max(600).optional(),
+    communicationPreference: z.enum(['EMAIL', 'SMS', 'WHATSAPP']).default('EMAIL'),
+    consent: z.literal(true, {
+      errorMap: () => ({ message: 'Please provide consent to proceed.' }),
+    }),
+  })
+  .refine((data) => Boolean(data.doctorId || data.doctorSlug), {
+    message: 'Select a verified clinician before booking.',
+    path: ['doctorId'],
+  });
 
 export const verifyPaymentSchema = z.object({
   razorpay_order_id: z.string().optional(),
@@ -230,6 +239,7 @@ export const availabilityUpdateSchema = z.object({
         startMinute: z.number().int().min(0).max(1439),
         endMinute: z.number().int().min(1).max(1440),
         mode: z.enum(['ONLINE', 'IN_PERSON', 'BOTH']),
+        slotMinutes: z.union([z.literal(30), z.literal(60)]).optional(),
       }),
     )
     .max(40),
