@@ -125,6 +125,20 @@ export function slotsFor(schedule, day, mode, options = {}) {
   return slots;
 }
 
+/**
+ * Filter out slots that have already passed relative to `now` when viewing a bookable date.
+ * Dates strictly before `now` return no slots; future dates are returned unchanged.
+ */
+export function filterUpcomingSlots(slots, date, now = new Date()) {
+  if (!Array.isArray(slots) || !date) return [];
+  const targetKey = dateKey(date);
+  const nowKey = dateKey(now);
+  if (targetKey < nowKey) return [];
+  if (targetKey > nowKey) return slots;
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  return slots.filter((slot) => Number(slot?.startMinutes) > nowMinutes);
+}
+
 /** Slots for a concrete date, honouring per-date overrides (holiday, custom hours, disabled/picked slots). */
 export function slotsForDate(schedule, date, mode = 'online', options = {}) {
   const resolvedMode = schedule?.modes?.[mode] ? mode : 'online';
@@ -160,11 +174,16 @@ export function slotsForDate(schedule, date, mode = 'online', options = {}) {
     },
   };
 
-  return slotsFor(merged, day, resolvedMode, {
+  const generated = slotsFor(merged, day, resolvedMode, {
     ...options,
     selectedSlots,
     disabledSlots: override?.disabledSlots,
   });
+
+  if (options.excludePast) {
+    return filterUpcomingSlots(generated, date, options.now || new Date());
+  }
+  return generated;
 }
 
 /** Stable YYYY-MM-DD key for per-date overrides. */
@@ -329,12 +348,66 @@ export async function hydrateSchedule(doctorName) {
   return task;
 }
 
+const WEEKDAY_TO_INDEX = {
+  Sunday: 0,
+  Monday: 1,
+  Tuesday: 2,
+  Wednesday: 3,
+  Thursday: 4,
+  Friday: 5,
+  Saturday: 6,
+};
+
+/**
+ * Converts a Doctor Dashboard practiceSchedule object into authoritative
+ * non-overlapping `DoctorAvailability` windows for `PUT /api/doctor/availability`.
+ */
+export function practiceScheduleToAvailabilityWindows(schedule) {
+  if (!schedule || typeof schedule !== 'object') return [];
+  const step = schedule.slotMinutes === 60 ? 60 : 30;
+  const onlineConfig = schedule.modes?.online;
+  const defaultStart = onlineConfig?.start ? toMinutes(onlineConfig.start) : 9 * 60;
+  const defaultEnd = onlineConfig?.end ? toMinutes(onlineConfig.end) : 18 * 60;
+  const windows = [];
+
+  for (const dayName of DAYS) {
+    const weekday = WEEKDAY_TO_INDEX[dayName];
+    if (weekday === undefined) continue;
+    if (!schedule.days?.[dayName]?.online) continue;
+
+    const selectedRaw = schedule.selected?.[dayName]?.online;
+    if (Array.isArray(selectedRaw)) {
+      const sorted = [...new Set(selectedRaw.map(Number).filter((m) => Number.isFinite(m) && m >= 0 && m + step <= 1440))]
+        .sort((a, b) => a - b);
+      if (!sorted.length) continue;
+
+      let rangeStart = sorted[0];
+      let rangeEnd = sorted[0] + step;
+      for (let i = 1; i < sorted.length; i += 1) {
+        const nextStart = sorted[i];
+        if (nextStart === rangeEnd) {
+          rangeEnd = nextStart + step;
+        } else if (nextStart > rangeEnd) {
+          windows.push({ weekday, startMinute: rangeStart, endMinute: rangeEnd, mode: 'ONLINE', slotMinutes: step });
+          rangeStart = nextStart;
+          rangeEnd = nextStart + step;
+        }
+      }
+      windows.push({ weekday, startMinute: rangeStart, endMinute: rangeEnd, mode: 'ONLINE', slotMinutes: step });
+    } else if (Number.isFinite(defaultStart) && Number.isFinite(defaultEnd) && defaultEnd - defaultStart >= step) {
+      windows.push({ weekday, startMinute: defaultStart, endMinute: defaultEnd, mode: 'ONLINE', slotMinutes: step });
+    }
+  }
+
+  return windows;
+}
+
 const pushTimers = new Map();
 
 /**
  * Publishes the schedule so other devices (patients) can see it.
- * Writes are debounced per doctor so rapid clicks collapse cleanly, while
- * explicit saves pass `{ immediate: true }`.
+ * Also syncs authoritative `DoctorAvailability` windows via `PUT /api/doctor/availability`
+ * when called from a verified doctor session so Home & /consult-sexologist show live slots.
  */
 export function pushSchedule(schedule, doctorName, options = {}) {
   if (!hasWindow() || !doctorName) return Promise.resolve(false);
@@ -358,16 +431,27 @@ export function pushSchedule(schedule, doctorName, options = {}) {
           .find((row) => row.startsWith('nayacura_csrf='))
           ?.split('=')[1];
       }
+      const headers = {
+        'Content-Type': 'application/json',
+        ...(token ? { 'X-CSRF-Token': decodeURIComponent(token) } : {}),
+      };
       const response = await fetch('/api/practice-schedule', {
         method: 'PUT',
         credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { 'X-CSRF-Token': decodeURIComponent(token) } : {}),
-        },
+        headers,
         body: JSON.stringify({ doctorName, schedule }),
       });
-      return response.ok;
+
+      // Sync to authoritative DoctorAvailability for verified clinician sessions.
+      const windows = practiceScheduleToAvailabilityWindows(schedule);
+      const syncRes = await fetch('/api/doctor/availability', {
+        method: 'PUT',
+        credentials: 'include',
+        headers,
+        body: JSON.stringify({ windows }),
+      }).catch(() => null);
+
+      return response.ok && (!syncRes || syncRes.ok || syncRes.status === 401 || syncRes.status === 403);
     } catch {
       return false;
     }

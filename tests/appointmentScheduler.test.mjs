@@ -148,6 +148,27 @@ import {
   normalizeServerAppointment,
   fetchPatientAppointments,
 } from '../src/lib/bookingApi.js';
+import { practiceScheduleToAvailabilityWindows } from '../src/lib/practiceSchedule.js';
+
+test('practiceScheduleToAvailabilityWindows converts Doctor Dashboard selections into non-overlapping DoctorAvailability windows', () => {
+  const windows = practiceScheduleToAvailabilityWindows({
+    slotMinutes: 30,
+    modes: { online: { start: '09:00', end: '18:00' } },
+    days: {
+      Monday: { online: true },
+      Tuesday: { online: false },
+      Wednesday: { online: true },
+    },
+    selected: {
+      Monday: { online: [600, 630, 660, 840] }, // 10:00-11:30, 14:00-14:30
+    },
+  });
+  assert.deepEqual(windows, [
+    { weekday: 1, startMinute: 600, endMinute: 690, mode: 'ONLINE', slotMinutes: 30 },
+    { weekday: 1, startMinute: 840, endMinute: 870, mode: 'ONLINE', slotMinutes: 30 },
+    { weekday: 3, startMinute: 540, endMinute: 1080, mode: 'ONLINE', slotMinutes: 30 },
+  ]);
+});
 
 test('normalizeServerAppointment maps server appointment fields for PatientDashboard calendar and counts', () => {
   const mapped = normalizeServerAppointment({
