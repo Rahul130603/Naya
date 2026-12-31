@@ -3,11 +3,10 @@ import { ArrowRight, CheckCircle2, Clock, FlaskConical, ShieldCheck } from 'luci
 import Modal from './ui/Modal';
 import {
   createDemoReference,
+  DEMO_DOCTOR_SLOTS,
   DEMO_BANNER_TEXT,
   SYNTHETIC_DEMO_PATIENT,
 } from '../lib/demoPreview';
-
-const DEMO_SLOTS = ['10:00 AM', '11:30 AM', '02:30 PM', '04:00 PM', '05:30 PM', '07:00 PM'];
 
 /**
  * Isolated doctor-specific Client Demo Preview modal (restores the pre-change
@@ -135,7 +134,7 @@ export default function DemoDoctorBookingModal({ isOpen, onClose, doctor }) {
               2. Pick a Sample Slot
             </span>
             <div className="grid grid-cols-3 gap-2">
-              {DEMO_SLOTS.map((slot) => (
+              {DEMO_DOCTOR_SLOTS.map((slot) => (
                 <button
                   key={slot}
                   type="button"

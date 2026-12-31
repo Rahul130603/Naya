@@ -6,14 +6,32 @@ import {
   isDemoBookingPreviewEnabled,
   createDemoReference,
   SYNTHETIC_DEMO_PATIENT,
+  getDemoCardAvailability,
+  DEMO_DOCTOR_SLOTS,
 } from '../src/lib/demoPreview.js';
 
-test('isDemoBookingPreviewEnabled defaults to false and is hard-blocked in production', () => {
+test('demo preview requires explicit opt-in in development and production', () => {
   assert.equal(isDemoBookingPreviewEnabled({}), false);
   assert.equal(isDemoBookingPreviewEnabled({ VITE_DEMO_BOOKING_PREVIEW: 'false' }), false);
-  assert.equal(isDemoBookingPreviewEnabled({ VITE_DEMO_BOOKING_PREVIEW: 'true', PROD: true }), false);
-  assert.equal(isDemoBookingPreviewEnabled({ VITE_DEMO_BOOKING_PREVIEW: 'true', MODE: 'production' }), false);
+  assert.equal(isDemoBookingPreviewEnabled({ PROD: true }), false);
+  assert.equal(isDemoBookingPreviewEnabled({ VITE_DEMO_BOOKING_PREVIEW: 'false', PROD: true }), false);
+  assert.equal(isDemoBookingPreviewEnabled({ VITE_DEMO_BOOKING_PREVIEW: 'true', PROD: true }), true);
+  assert.equal(isDemoBookingPreviewEnabled({ VITE_DEMO_BOOKING_PREVIEW: 'true', MODE: 'production' }), true);
   assert.equal(isDemoBookingPreviewEnabled({ VITE_DEMO_BOOKING_PREVIEW: 'true', PROD: false, MODE: 'development' }), true);
+});
+
+test('sample availability is isolated to explicitly fictional doctors and has no bookable timestamps', () => {
+  const env = { PROD: true, VITE_DEMO_BOOKING_PREVIEW: 'true' };
+  assert.equal(getDemoCardAvailability({ isDemo: false }, env), null);
+  assert.equal(getDemoCardAvailability({}, env), null);
+  assert.equal(getDemoCardAvailability({ isDemo: true, isServerBookable: true }, env), null);
+  assert.equal(getDemoCardAvailability({ isDemo: true }, {}), null);
+  const availability = getDemoCardAvailability({ isDemo: true }, env);
+  assert.equal(availability.isDemo, true);
+  assert.equal(availability.hasPublishedSchedule, false);
+  assert.equal(availability.availableToday, false);
+  assert.deepEqual(availability.slots.map((slot) => slot.label), DEMO_DOCTOR_SLOTS);
+  assert.ok(availability.slots.every((slot) => !slot.startAt && !slot.endAt));
 });
 
 test('createDemoReference uses DEMO-NC- prefix and synthetic patient is clearly non-real', () => {

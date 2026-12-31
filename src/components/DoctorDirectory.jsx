@@ -14,7 +14,7 @@ import { DOCTORS, SPECIALTIES } from '../data/healthcareData';
 import { formatTime, hasSavedSchedule, hydrateSchedule, loadSchedule, slotsForDate, subscribeSchedule } from '../lib/practiceSchedule';
 import { getDoctorProfileOverride, hydratePublicDoctors, listPublicDoctors, subscribeRegistry } from '../lib/doctorRegistry';
 import { fetchBookableDoctors, fetchDoctorAvailability } from '../lib/bookingApi';
-import { isDemoBookingPreviewEnabled } from '../lib/demoPreview';
+import { getDemoCardAvailability, isDemoBookingPreviewEnabled } from '../lib/demoPreview';
 import MagneticButton from './ui/MagneticButton';
 import ShinyText from './ui/ShinyText';
 
@@ -208,6 +208,7 @@ export default function DoctorDirectory({
         reviewsCount: 0,
         isRegistry: true,
         isServerBookable: false,
+        isDemo: false,
         city: account.city || 'Chennai',
         area: '',
         clinicName: account.clinicName || account.clinic || 'Nayacura Partner Clinic',
@@ -224,7 +225,8 @@ export default function DoctorDirectory({
   /**
    * Authoritative availability resolution:
    * - Verified non-demo server doctors use live `/api/doctors/:slug/availability`.
-   * - Static/demo and unverified local entries fail closed with zero slots.
+   * - Demo cards may show labeled sample slots through the isolated preview.
+   * - Unverified local entries have no slots.
    */
   const resolveCardAvailability = (doc) => {
     if (doc?.isServerBookable) {
@@ -250,6 +252,8 @@ export default function DoctorDirectory({
         })),
       };
     }
+    const demoAvailability = getDemoCardAvailability(doc);
+    if (demoAvailability) return demoAvailability;
     return {
       availableToday: false,
       hasPublishedSchedule: false,
@@ -261,7 +265,7 @@ export default function DoctorDirectory({
   // Verified server doctors come first; static demo cards follow and remain strictly unbookable.
   const serverIds = new Set(mappedServerDoctors.map((d) => String(d.id)));
   const serverSlugs = new Set(mappedServerDoctors.map((d) => String(d.slug || '')));
-  const localMerged = [...registryDoctors, ...DOCTORS]
+  const localMerged = [...registryDoctors, ...DOCTORS.map((doc) => ({ ...doc, isDemo: true }))]
     .filter((doc) => !serverIds.has(String(doc.id)) && !(doc.slug && serverSlugs.has(String(doc.slug))))
     .map((doc) => {
       const override = getDoctorProfileOverride(doc.email, doc.name);
@@ -588,7 +592,9 @@ export default function DoctorDirectory({
                       <div className="flex items-start gap-2">
                         <Clock className="mt-0.5 h-4 w-4 flex-shrink-0 text-emerald-500" />
                         <div className="min-w-0">
-                          {availability.availableToday ? (
+                          {availability.isDemo ? (
+                            <span className="font-bold text-amber-600">Demo slots · Tomorrow</span>
+                          ) : availability.availableToday ? (
                             <span className="font-bold text-emerald-600">Available Today (Private Online Room)</span>
                           ) : availability.hasPublishedSchedule ? (
                             <span className="font-bold text-amber-600">Next Available {availability.dayLabel}</span>
@@ -615,7 +621,9 @@ export default function DoctorDirectory({
                     <div className="mt-5 border-t border-slate-100 pt-4">
                       <div className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                         <Calendar className="h-3.5 w-3.5 text-brand-green" />
-                        {availability.hasPublishedSchedule
+                        {availability.isDemo
+                          ? 'Sample Online Slots · Tomorrow · Demo Only'
+                          : availability.hasPublishedSchedule
                           ? `Online Slots for ${availability.dayLabel}`
                           : 'Online Slot Schedule'}
                       </div>
@@ -634,6 +642,11 @@ export default function DoctorDirectory({
                           </span>
                         )}
                       </div>
+                      {availability.isDemo && (
+                        <p className="mt-2 text-[11px] text-amber-700">
+                          Fictional clinician and sample availability. Preview only; no real appointment or payment.
+                        </p>
+                      )}
                       {availability.slots.length === 0 && (
                         <p className="text-[11px] text-slate-500">
                           {availability.hasPublishedSchedule
@@ -653,7 +666,7 @@ export default function DoctorDirectory({
                           <Calendar className="h-4 w-4" aria-hidden="true" />
                           <span>Book Online Consultation</span>
                         </button>
-                      ) : isDemoBookingPreviewEnabled() && !doc.isServerBookable ? (
+                      ) : isDemoBookingPreviewEnabled() && !doc.isServerBookable && doc.isDemo === true ? (
                         <button
                           type="button"
                           onClick={() => onBookAppointment?.(doc, 'online')}

@@ -1,11 +1,11 @@
-# Client Demo Booking Preview (Local Only)
+# Client Demo Booking Preview
 
 Nayacura includes an **isolated, simulated Client Demo Preview** so you can demonstrate the original booking UI flow to a client before launch without touching real bookings, databases, payments, SMS, WhatsApp, or emails.
 
 ## Safety Guarantees
 
-- **Disabled by default.**
-- **Hard-blocked in production builds:** `isDemoBookingPreviewEnabled()` always returns `false` when `import.meta.env.PROD === true` or `import.meta.env.MODE === 'production'`, even if `VITE_DEMO_BOOKING_PREVIEW=true` is set.
+- **Requires explicit opt-in:** `VITE_DEMO_BOOKING_PREVIEW=true` enables the preview in development or production. The tracked `.env.production` enables it for the live demo site, including EC2 builds.
+- **Sample availability:** fictional doctor cards show tomorrow's sample slots, labeled as demo only. These are shared with the doctor preview modal and never treated as a published clinician schedule.
 - **Completely separate from real booking:**
   - `DemoBookingPreview.jsx` and `DemoDoctorBookingModal.jsx` make **zero** `fetch`, database, `localStorage`, payment, SMS, WhatsApp, or email calls.
   - Confirmation references use the `DEMO-NC-XXXXXX` prefix and stay strictly in React memory.
@@ -22,12 +22,12 @@ VITE_DEMO_BOOKING_PREVIEW=true
 
 Restart the Vite dev server (`npm run dev`). You will see:
 - **Home → Book Appointment**: a mode toggle in the modal header switching between **Live Verified Booking** (default) and **Client Demo Preview**.
-- **`/consult-sexologist`**: static demo cards show a blue **`Book Online Consultation`** button (`bg-brand-navy`) opening the simulated preview modal, while keeping demo badges and "no live schedule" disclosures clearly visible. Verified non-demo server doctors continue to use **`Book Online Consultation`** (real booking flow).
+- **`/consult-sexologist`**: static demo cards show sample slots and a blue **`Book Online Consultation`** button opening the simulated preview modal, with clear demo disclosures. Verified non-demo server doctors continue to use the real booking flow. Unverified registry entries do not receive demo availability.
 
 ## How to Disable Before Launch
 
-1. Set `VITE_DEMO_BOOKING_PREVIEW=false` in `.env.local` (or delete `.env.local`).
-2. Restart Vite. All demo preview toggles and buttons disappear immediately.
+1. Set `VITE_DEMO_BOOKING_PREVIEW=false` in the deployment environment and `.env.production`; for local development, set it to `false` in `.env.local`.
+2. Rebuild and redeploy production, or restart Vite locally. Demo sample slots, toggles and preview buttons disappear.
 
 ## How to Remove Completely (Optional)
 
