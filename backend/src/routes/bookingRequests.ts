@@ -92,110 +92,22 @@ bookingRequestsRouter.post(
       throw new ValidationError({ phone: ['Please enter a valid mobile number.'] });
     }
 
-    const reference = publicReference();
-    const when = input.startAt
-      ? formatWhen(input.startAt, input.timezone)
-      : [input.dateLabel, input.slotLabel].filter(Boolean).join(', ') || 'Time to be confirmed';
-    const whenWithDuration =
-      input.durationMinutes === 60 ? `${when} (1 hour)` : `${when} (30 min)`;
+    if (input.startAt) {
+      const requestedAt = new Date(input.startAt);
+      if (!Number.isFinite(requestedAt.getTime()) || requestedAt.getTime() <= Date.now()) {
+        throw new ValidationError({
+          startAt: ['This time slot has already passed. Please select an upcoming slot.'],
+        });
+      }
+    }
 
-    const messageInput = {
-      to: phone,
-      reference,
-      patientName: input.fullName,
-      doctorName: input.doctorName,
-      specialty: input.specialty,
-      when: whenWithDuration,
-      mode: input.mode,
-      clinicName: input.clinicName,
-      clinicAddress: input.clinicAddress,
-      feeRupees: input.feeRupees,
-      channels: input.channels,
-    };
-
-    const outcome = await sendBookingNotifications(messageInput);
-    const emailOutcome = input.email
-      ? await sendBookingConfirmation({
-          to: input.email,
-          bookingId: reference,
-          doctorName: input.doctorName,
-          startAt: input.startAt ? new Date(input.startAt) : new Date(),
-          timezone: input.timezone,
-          mode: input.mode,
-        })
-      : null;
-
-    await audit({
-      req,
-      action: 'BOOKING_REQUEST_CREATED',
-      entityType: 'BookingRequest',
-      entityId: reference,
-      metadata: {
-        doctor: input.doctorName,
-        mode: input.mode,
-        sms: outcome.sms.delivered ? outcome.sms.mode : outcome.sms.reason ?? 'skipped',
-        whatsapp: outcome.whatsapp.delivered ? outcome.whatsapp.mode : outcome.whatsapp.reason ?? 'skipped',
-        email: emailOutcome ? (emailOutcome.delivered ? 'sent' : emailOutcome.reason ?? 'skipped') : 'not-provided',
-      },
-    });
-
-    await recordActivity({
-      type: 'BOOKING_REQUEST',
-      reference,
-      patientName: input.fullName,
-      phone: outcome.phone,
-      email: input.email ?? null,
-      summary: `${input.doctorName}${input.specialty ? ` · ${input.specialty}` : ''} · ${when} · ${input.durationMinutes === 60 ? '1 hour' : '30 min'}`,
-      detail: {
-        doctorName: input.doctorName,
-        specialty: input.specialty ?? null,
-        clinicName: input.clinicName ?? null,
-        mode: input.mode,
-        when,
-        startAt: input.startAt ?? null,
-        dateLabel: input.dateLabel ?? null,
-        slotLabel: input.slotLabel ?? null,
-        age: input.age ?? null,
-        gender: input.gender ?? null,
-        reason: input.reason ?? null,
-        feeRupees: input.feeRupees ?? null,
-        durationMinutes: input.durationMinutes ?? 30,
-        sms: outcome.sms.delivered,
-        whatsapp: outcome.whatsapp.delivered,
-        email: Boolean(emailOutcome?.delivered),
-      },
-    });
-
-    // Immediately notify the chosen doctor (Email + SMS + WhatsApp where available).
-    void notifyDoctorOfNewBooking({
-      reference,
-      doctorName: input.doctorName,
-      patientName: input.fullName,
-      when: whenWithDuration,
-      mode: input.mode,
-    }).catch(() => undefined);
-
-    const delivered = [
-      outcome.sms.delivered ? 'SMS' : null,
-      outcome.whatsapp.delivered ? 'WhatsApp' : null,
-      emailOutcome?.delivered ? 'Email' : null,
-    ].filter(Boolean) as string[];
-
-    res.status(201).json({
-      reference,
-      phone: outcome.phone,
-      notifications: {
-        sms: outcome.sms,
-        whatsapp: outcome.whatsapp,
-        ...(emailOutcome ? { email: emailOutcome } : {}),
-      },
-      previews: {
-        sms: buildBookingSms(messageInput),
-        whatsapp: buildBookingWhatsApp(messageInput),
-      },
-      message: delivered.length
-        ? `Booking details sent to ${outcome.phone} by ${delivered.join(' and ')}.`
-        : 'Booking reference created. SMS and WhatsApp delivery are not enabled on this environment.',
+    // Fail closed: public booking requests do not yet have immutable doctorId
+    // schedule verification or atomic double-booking allocation. Prevent writes
+    // and external notifications until authoritative allocation is implemented.
+    res.status(503).json({
+      code: 'BOOKING_SCHEDULE_UNAVAILABLE',
+      message:
+        'Live clinician schedule verification and slot allocation are not yet enabled. No booking was created and no notification was sent.',
     });
   }),
 );

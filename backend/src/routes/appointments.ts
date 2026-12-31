@@ -53,6 +53,18 @@ const reviewSchema = z.object({
   body: z.string().trim().min(10, 'Please add a little more detail.').max(1500),
 });
 
+function isSerializationConflict(error: unknown) {
+  const code = (error as { code?: string })?.code;
+  return code === 'P2034' || code === '40001';
+}
+
+async function lockDoctorForAllocation(tx: unknown, doctorId: string) {
+  const client = tx as { $queryRaw?: (strings: TemplateStringsArray, ...values: unknown[]) => Promise<unknown> };
+  if (typeof client.$queryRaw === 'function') {
+    await client.$queryRaw`SELECT id FROM "DoctorProfile" WHERE id = ${doctorId} FOR UPDATE`;
+  }
+}
+
 async function loadAppointment(id: string) {
   return prisma.appointment.findUnique({
     where: { id },
@@ -177,6 +189,13 @@ appointmentsRouter.post(
       prisma.patientProfile.findUnique({ where: { userId: req.user!.id } }),
     ]);
     if (!doctor) throw new NotFoundError('That specialist is not available for booking.');
+    if (doctor.isDemo) {
+      throw new AppError(
+        'Demo clinician profiles cannot accept bookings or payments.',
+        409,
+        'DEMO_PROFILE_NOT_BOOKABLE',
+      );
+    }
     if (!patient) throw new NotFoundError('Your patient profile could not be found.');
     if (body.mode === 'ONLINE' && !doctor.onlineEnabled) {
       throw new ValidationError({ mode: ['This clinician does not offer video consultations.'] });
@@ -215,6 +234,7 @@ appointmentsRouter.post(
     let appointment;
     try {
       appointment = await prisma.$transaction(async (tx) => {
+        await lockDoctorForAllocation(tx, doctor.id);
         const conflict = await tx.appointment.findFirst({
           where: {
             doctorId: doctor.id,
@@ -268,6 +288,7 @@ appointmentsRouter.post(
       });
     } catch (error) {
       if (error instanceof ConflictError) throw error;
+      if (isSerializationConflict(error)) throw new ConflictError();
       throw error;
     }
 
@@ -476,10 +497,14 @@ appointmentsRouter.post(
       mode: updated.mode,
     });
 
-    // SMS + WhatsApp copy for the patient's mobile. Booking details only — no
-    // clinical information is ever sent through either channel.
+    // SMS + WhatsApp copy for the patient's mobile, strictly gated by their
+    // communication preference. Booking details only — no clinical information
+    // is ever sent through either channel.
     try {
-      if (updated.patient.phone) {
+      const pref = updated.patient.communicationPreference;
+      const consentedChannels =
+        pref === 'WHATSAPP' ? (['WHATSAPP'] as const) : pref === 'SMS' ? (['SMS'] as const) : [];
+      if (updated.patient.phone && consentedChannels.length > 0) {
         await sendBookingNotifications({
           to: updated.patient.phone,
           reference: updated.bookingId,
@@ -489,6 +514,7 @@ appointmentsRouter.post(
           when: formatWhen(updated.startAt.toISOString(), updated.timezone),
           mode: updated.mode as 'ONLINE' | 'IN_PERSON',
           feeRupees: Math.round(updated.feePaise / 100),
+          channels: [...consentedChannels],
         });
       }
     } catch (error) {
@@ -670,6 +696,20 @@ appointmentsRouter.post(
     if (!['CONFIRMED', 'PENDING_PAYMENT'].includes(appointment.status)) {
       throw new ValidationError({ status: ['This appointment cannot be rescheduled.'] });
     }
+    if (appointment.status === 'PENDING_PAYMENT' && appointment.holdExpiresAt && appointment.holdExpiresAt <= new Date()) {
+      throw new AppError(
+        'This booking hold expired. Please choose a new time.',
+        409,
+        'HOLD_EXPIRED',
+      );
+    }
+    if (appointment.doctor.isDemo || !appointment.doctor.verified || appointment.doctor.status !== 'VERIFIED') {
+      throw new AppError(
+        'This clinician profile is not eligible for live rescheduling.',
+        409,
+        'DEMO_PROFILE_NOT_BOOKABLE',
+      );
+    }
     if (appointment.startAt <= new Date()) {
       throw new ValidationError({ startAt: ['Past appointments cannot be rescheduled.'] });
     }
@@ -680,39 +720,58 @@ appointmentsRouter.post(
       mode: appointment.mode as 'ONLINE' | 'IN_PERSON',
     });
     if (!slot.valid) throw new ValidationError({ startAt: [slot.reason] });
-    const conflict = await hasBookingConflict(appointment.doctorId, slot.startAt, slot.endAt);
-    if (conflict) throw new ConflictError();
 
-    const updated = await prisma.$transaction(async (tx) => {
-      await tx.appointment.update({
-        where: { id: appointment.id },
-        data: {
-          startAt: slot.startAt,
-          endAt: slot.endAt,
-          status: 'CONFIRMED',
-          holdExpiresAt: null,
-          statusHistory: {
-            create: {
-              status: 'CONFIRMED',
-              note: 'Rescheduled by patient.',
-              changedBy: req.user!.id,
-            },
+    const originalStatus = appointment.status;
+    let updated;
+    try {
+      updated = await prisma.$transaction(async (tx) => {
+        await lockDoctorForAllocation(tx, appointment.doctorId);
+        const now = new Date();
+        const conflict = await tx.appointment.findFirst({
+          where: {
+            id: { not: appointment.id },
+            doctorId: appointment.doctorId,
+            startAt: { lt: slot.endAt },
+            endAt: { gt: slot.startAt },
+            OR: [
+              { status: { in: ['CONFIRMED', 'IN_PROGRESS'] } },
+              { status: 'PENDING_PAYMENT', holdExpiresAt: { gt: now } },
+            ],
           },
-        },
+          select: { id: true },
+        });
+        if (conflict) throw new ConflictError();
+
+        // Guard against concurrent status changes and never auto-confirm an unpaid booking.
+        const changed = await tx.appointment.updateMany({
+          where: { id: appointment.id, status: originalStatus },
+          data: {
+            startAt: slot.startAt,
+            endAt: slot.endAt,
+            status: originalStatus,
+            ...(originalStatus === 'CONFIRMED' ? { holdExpiresAt: null } : {}),
+          },
+        });
+        if (!changed.count) throw new ConflictError();
+
+        await tx.notification.create({
+          data: {
+            userId: appointment.doctor.userId,
+            type: 'BOOKING_RESCHEDULED',
+            title: 'Appointment rescheduled',
+            body: `Booking ${appointment.bookingId} was moved to a new time.`,
+          },
+        });
+        return tx.appointment.findUniqueOrThrow({
+          where: { id: appointment.id },
+          include: appointmentInclude,
+        });
       });
-      await tx.notification.create({
-        data: {
-          userId: appointment.doctor.userId,
-          type: 'BOOKING_RESCHEDULED',
-          title: 'Appointment rescheduled',
-          body: `Booking ${appointment.bookingId} was moved to a new time.`,
-        },
-      });
-      return tx.appointment.findUniqueOrThrow({
-        where: { id: appointment.id },
-        include: appointmentInclude,
-      });
-    });
+    } catch (error) {
+      if (error instanceof ConflictError) throw error;
+      if (isSerializationConflict(error)) throw new ConflictError();
+      throw error;
+    }
     await audit({
       req,
       action: 'APPOINTMENT_RESCHEDULED',
