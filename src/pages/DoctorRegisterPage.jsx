@@ -38,9 +38,16 @@ const SPECIALTIES = [
   'Andrology & Urology',
   "Women's Sexual Health",
   'Psychosexual Therapy',
+  'Psychiatry',
+  'Rehabilitation Specialist',
   'Sexual Health & STI Care',
   'General Physician',
 ];
+
+const QUALIFICATION_EXAMPLES = {
+  Psychiatry: 'e.g. MBBS, MD (Psychiatry), DNB (Psychiatry)',
+  'Rehabilitation Specialist': 'e.g. MD/DNB (Physical Medicine & Rehabilitation), BPT, MPT',
+};
 
 const initialForm = {
   fullName: '',
@@ -306,7 +313,7 @@ export default function DoctorRegisterPage() {
                     </select>
                   </Field>
                   <Field label="Highest qualification" required icon={GraduationCap} error={errors.qualification}>
-                    <input value={form.qualification} onChange={update('qualification')} placeholder="e.g. MBBS, MD (Psychiatry), DNB" className="w-full bg-transparent text-sm text-[#14213D] outline-none placeholder:text-slate-400" />
+                    <input value={form.qualification} onChange={update('qualification')} placeholder={QUALIFICATION_EXAMPLES[form.specialty] || 'e.g. MBBS, MD, DNB'} className="w-full bg-transparent text-sm text-[#14213D] outline-none placeholder:text-slate-400" />
                   </Field>
                   <Field label="University or institution" required icon={Building2} error={errors.university}>
                     <input value={form.university} onChange={update('university')} placeholder="e.g. Madras Medical College / AIIMS" className="w-full bg-transparent text-sm text-[#14213D] outline-none placeholder:text-slate-400" />
