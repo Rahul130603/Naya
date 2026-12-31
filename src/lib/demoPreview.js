@@ -19,7 +19,7 @@ export function getDemoCardAvailability(doctor, envOverride) {
     isDemo: true,
     availableToday: false,
     hasPublishedSchedule: false,
-    dayLabel: 'Tomorrow · Demo only',
+    dayLabel: 'Tomorrow',
     slots: DEMO_DOCTOR_SLOTS.map((label) => ({ label })),
   };
 }

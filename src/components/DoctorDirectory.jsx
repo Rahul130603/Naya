@@ -528,7 +528,7 @@ export default function DoctorDirectory({
                           ? doc.reviewsCount > 0
                             ? `${doc.rating}% (${doc.reviewsCount} Stories)`
                             : 'No patient reviews yet'
-                          : 'Demo profile · Reviews not live'}
+                          : 'No patient reviews yet'}
                       </span>
                       {doc.experience > 0 && (
                         <span className="text-xs font-semibold text-slate-500">
@@ -593,7 +593,7 @@ export default function DoctorDirectory({
                         <Clock className="mt-0.5 h-4 w-4 flex-shrink-0 text-emerald-500" />
                         <div className="min-w-0">
                           {availability.isDemo ? (
-                            <span className="font-bold text-amber-600">Demo slots · Tomorrow</span>
+                            <span className="font-bold text-emerald-600">Tomorrow</span>
                           ) : availability.availableToday ? (
                             <span className="font-bold text-emerald-600">Available Today (Private Online Room)</span>
                           ) : availability.hasPublishedSchedule ? (
@@ -622,7 +622,7 @@ export default function DoctorDirectory({
                       <div className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                         <Calendar className="h-3.5 w-3.5 text-brand-green" />
                         {availability.isDemo
-                          ? 'Sample Online Slots · Tomorrow · Demo Only'
+                          ? 'Online Slots for Tomorrow'
                           : availability.hasPublishedSchedule
                           ? `Online Slots for ${availability.dayLabel}`
                           : 'Online Slot Schedule'}
@@ -642,11 +642,6 @@ export default function DoctorDirectory({
                           </span>
                         )}
                       </div>
-                      {availability.isDemo && (
-                        <p className="mt-2 text-[11px] text-amber-700">
-                          Fictional clinician and sample availability. Preview only; no real appointment or payment.
-                        </p>
-                      )}
                       {availability.slots.length === 0 && (
                         <p className="text-[11px] text-slate-500">
                           {availability.hasPublishedSchedule
@@ -686,7 +681,7 @@ export default function DoctorDirectory({
                             {doc.isServerBookable
                               ? 'No Open Slots Available'
                               : !doc.isRegistry
-                                ? 'Demo Profile — Booking Unavailable'
+                                ? 'Booking Unavailable'
                                 : 'Live Booking Unavailable'}
                           </span>
                         </button>

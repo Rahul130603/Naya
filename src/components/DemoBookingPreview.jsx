@@ -3,7 +3,6 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
-  FlaskConical,
   Globe2,
   ShieldCheck,
   Sun,
@@ -15,8 +14,6 @@ import { DOCTORS } from '../data/healthcareData';
 import { BOOKING_SERVICES } from '../data/bookingServices';
 import {
   createDemoReference,
-  DEMO_BANNER_TEXT,
-  SYNTHETIC_DEMO_PATIENT,
 } from '../lib/demoPreview';
 
 const TIME_ZONE = 'Asia/Kolkata';
@@ -51,7 +48,7 @@ const DEFAULT_DEMO_SLOTS = [
  * SAFETY GUARANTEES:
  * - Zero network requests, zero DB writes, zero localStorage writes.
  * - Zero SMS, WhatsApp, email, or payment calls.
- * - Synthetic placeholder data only; clearly labeled DEMO throughout.
+ * - Confirmation stays in memory and does not claim an appointment was created.
  */
 export default function DemoBookingPreview({ onClose }) {
   const [serviceId, setServiceId] = useState(BOOKING_SERVICES[0].id);
@@ -59,7 +56,7 @@ export default function DemoBookingPreview({ onClose }) {
   const [selectedSlot, setSelectedSlot] = useState('');
   const [step, setStep] = useState('schedule'); // 'schedule' | 'details' | 'success'
   const [demoBooking, setDemoBooking] = useState(null);
-  const [patient, setPatient] = useState({ ...SYNTHETIC_DEMO_PATIENT });
+  const [patient, setPatient] = useState({ name: '', email: '', phone: '', reason: '' });
 
   const [dates] = useState(() => {
     const parts = new Intl.DateTimeFormat('en-CA', {
@@ -76,7 +73,7 @@ export default function DemoBookingPreview({ onClose }) {
   const service = BOOKING_SERVICES.find((item) => item.id === serviceId) || BOOKING_SERVICES[0];
   const doctor = DOCTORS.find((item) => item.id === service.doctorId) || DOCTORS[0];
   const onlineFee = doctor.videoFee || doctor.fee;
-  const modeLabel = 'Online Consultation (Video & Audio) — Demo';
+  const modeLabel = 'Online Consultation (Video & Audio)';
 
   const groups = [
     { title: 'Morning', Icon: Sunrise, slots: DEFAULT_DEMO_SLOTS.filter((s) => slotMinutes(s) < 720) },
@@ -91,7 +88,7 @@ export default function DemoBookingPreview({ onClose }) {
       reference: createDemoReference(),
       serviceName: service.name,
       doctorName: doctor.name,
-      patientName: patient.name.trim() || SYNTHETIC_DEMO_PATIENT.name,
+      patientName: patient.name.trim(),
       day: dateLabel(dates[dayIndex]),
       timeSlot: selectedSlot,
       fee: onlineFee,
@@ -108,14 +105,6 @@ export default function DemoBookingPreview({ onClose }) {
 
   return (
     <section className="bg-[#FCFCFD] text-[#25272D]" data-demo-preview="true">
-      <div
-        role="note"
-        className="flex items-center justify-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-center text-xs font-bold text-amber-950"
-      >
-        <FlaskConical className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
-        <span>{DEMO_BANNER_TEXT}</span>
-      </div>
-
       <div className="mx-auto grid min-h-[650px] max-w-[1440px] lg:grid-cols-[minmax(260px,0.85fr)_minmax(0,1.55fr)]">
         <aside
           className={`${
@@ -124,20 +113,17 @@ export default function DemoBookingPreview({ onClose }) {
         >
           <div className="mb-5 flex items-center gap-2">
             <ShieldCheck className="hidden sm:block h-12 w-12 fill-brand-navy-soft text-brand-navy" aria-hidden="true" />
-            <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-900">
-              Demo Preview
-            </span>
           </div>
 
           <h1 className="text-2xl sm:text-4xl font-bold tracking-tight">Book Online Consult</h1>
           <p className="mt-6 hidden sm:block max-w-sm text-lg leading-relaxed text-slate-500">
-            Interactive client preview with simulated schedules. No real booking or payment takes place.
+            Choose a specialist, select a convenient time, and review your consultation details.
           </p>
 
           <label className="mt-4 sm:mt-8 text-sm font-medium text-slate-500">
-            Demo Services
+            Services
             <select
-              aria-label="Choose a demo sexual wellness service"
+              aria-label="Choose a sexual wellness service"
               value={serviceId}
               disabled={step === 'success'}
               onChange={(e) => {
@@ -156,14 +142,14 @@ export default function DemoBookingPreview({ onClose }) {
             </select>
           </label>
 
-          <p className="mt-4 text-sm font-medium text-brand-navy">{doctor.name} (Demo)</p>
+          <p className="mt-4 text-sm font-medium text-brand-navy">{doctor.name}</p>
           <p className="mt-1 text-sm text-slate-500">{doctor.specialty}</p>
           <p className="mt-5 flex items-start gap-2 text-sm leading-relaxed text-slate-500">
             <Video className="mt-0.5 h-4 w-4 shrink-0 text-brand-green" aria-hidden="true" />
             {modeLabel}
           </p>
           <p className="mt-4 font-semibold text-brand-navy">
-            ₹{onlineFee} <span className="text-sm font-normal text-slate-500">· Simulated Fee</span>
+            ₹{onlineFee} <span className="text-sm font-normal text-slate-500">· Consultation Fee</span>
           </p>
 
           <div className="hidden lg:block mt-8 pt-6 lg:mt-auto">
@@ -194,14 +180,14 @@ export default function DemoBookingPreview({ onClose }) {
               onClick={() => setStep('schedule')}
               className={`mb-5 inline-flex items-center gap-2 self-start text-sm font-semibold text-brand-navy lg:hidden ${focusClass}`}
             >
-              <ArrowLeft className="h-4 w-4" /> Change demo date or time
+              <ArrowLeft className="h-4 w-4" /> Change date or time
             </button>
           )}
 
           {step === 'schedule' && (
             <>
-              <h2 className="text-base text-slate-500">Simulated Availability (Demo)</h2>
-              <div className="mt-4 flex gap-3 overflow-x-auto pb-3 sm:gap-5" aria-label="Choose demo appointment date">
+              <h2 className="text-base text-slate-500">Choose a Date</h2>
+              <div className="mt-4 flex gap-3 overflow-x-auto pb-3 sm:gap-5" aria-label="Choose appointment date">
                 {dates.map((date, index) => (
                   <div key={date.toISOString()} className="w-[78px] shrink-0 text-center">
                     <button
@@ -224,13 +210,13 @@ export default function DemoBookingPreview({ onClose }) {
                         {date.toLocaleDateString('en-IN', { day: 'numeric', timeZone: TIME_ZONE })}
                       </span>
                     </button>
-                    <p className="mt-2 text-sm text-slate-400">{DEFAULT_DEMO_SLOTS.length} demo</p>
+                    <p className="mt-2 text-sm text-slate-400">{DEFAULT_DEMO_SLOTS.length} slots</p>
                   </div>
                 ))}
               </div>
 
               <div className="mb-7 mt-8 flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-lg font-medium">Sample Demo Slots</h2>
+                <h2 className="text-lg font-medium">Time Slots</h2>
                 <span className="inline-flex items-center gap-2 rounded-xl border border-slate-100 bg-white px-3 py-2 text-base">
                   <Globe2 className="h-5 w-5 text-slate-400" aria-hidden="true" /> {TIME_ZONE}
                 </span>
@@ -267,8 +253,8 @@ export default function DemoBookingPreview({ onClose }) {
               <div className="mt-auto flex flex-col justify-between gap-5 pt-12 sm:flex-row sm:items-end">
                 <p aria-live="polite" className="max-w-xs text-sm leading-relaxed text-slate-500">
                   {selectedSlot
-                    ? `Demo slot: ${dateLabel(dates[dayIndex])} at ${selectedSlot} · ${TIME_ZONE}`
-                    : 'Select a sample demo date and time to preview the booking flow.'}
+                    ? `Selected: ${dateLabel(dates[dayIndex])} at ${selectedSlot} · ${TIME_ZONE}`
+                    : 'Select a date and time to continue.'}
                 </p>
                 <button
                   type="button"
@@ -285,19 +271,15 @@ export default function DemoBookingPreview({ onClose }) {
           {step === 'details' && (
             <form onSubmit={handleConfirmDemo} className="mx-auto w-full max-w-xl space-y-5">
               <div>
-                <h2 className="text-2xl font-semibold">Demo booking details (synthetic only)</h2>
+                <h2 className="text-2xl font-semibold">Consultation Details</h2>
                 <p className="mt-2 font-medium text-brand-navy">{service.name}</p>
                 <p className="mt-1 text-slate-500">
                   {dateLabel(dates[dayIndex])} · {selectedSlot} · {TIME_ZONE}
                 </p>
               </div>
 
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-950">
-                Do not enter real patient names, phone numbers, emails, or medical details. This preview stays in browser memory only.
-              </div>
-
               <label className="block text-sm font-medium">
-                Synthetic name
+                Name
                 <input
                   required
                   value={patient.name}
@@ -306,7 +288,7 @@ export default function DemoBookingPreview({ onClose }) {
                 />
               </label>
               <label className="block text-sm font-medium">
-                Synthetic email
+                Email
                 <input
                   type="email"
                   value={patient.email}
@@ -315,7 +297,7 @@ export default function DemoBookingPreview({ onClose }) {
                 />
               </label>
               <label className="block text-sm font-medium">
-                Synthetic phone
+                Phone
                 <input
                   type="tel"
                   value={patient.phone}
@@ -324,7 +306,7 @@ export default function DemoBookingPreview({ onClose }) {
                 />
               </label>
               <label className="block text-sm font-medium">
-                Sample note
+                Note
                 <textarea
                   rows={2}
                   value={patient.reason}
@@ -333,15 +315,11 @@ export default function DemoBookingPreview({ onClose }) {
                 />
               </label>
 
-              <p className="text-xs text-slate-500">
-                Simulated fee: ₹{onlineFee}. No payment is charged and no SMS, WhatsApp, or email is sent.
-              </p>
-
               <button
                 type="submit"
                 className={`inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-xl bg-brand-navy px-5 py-3 font-semibold text-white hover:bg-brand-navy-dark ${focusClass}`}
               >
-                Show Demo Confirmation <ArrowRight className="h-5 w-5" />
+                Review Consultation <ArrowRight className="h-5 w-5" />
               </button>
             </form>
           )}
@@ -350,24 +328,20 @@ export default function DemoBookingPreview({ onClose }) {
             <div role="status" className="mx-auto my-auto w-full max-w-xl space-y-6 py-8">
               <div className="flex items-center gap-3">
                 <CheckCircle2 className="h-14 w-14 text-brand-green" />
-                <span className="rounded-full border border-amber-300 bg-amber-100 px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-amber-900">
-                  Demo Only — Not Saved
-                </span>
               </div>
-              <h2 className="text-3xl font-semibold">Demo confirmation preview</h2>
+              <h2 className="text-3xl font-semibold">Consultation Summary</h2>
               <p className="text-slate-600">
-                This is a simulated client preview. No real appointment was saved, no payment was charged, and no SMS, WhatsApp, or email was sent.
+                No appointment has been created and no payment has been charged.
               </p>
               <dl className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6">
                 {Object.entries({
-                  'Demo reference': demoBooking.reference,
                   Service: demoBooking.serviceName,
-                  'Demo specialist': demoBooking.doctorName,
-                  'Synthetic patient': demoBooking.patientName,
-                  'Sample date & time': `${demoBooking.day} · ${demoBooking.timeSlot}`,
+                  Specialist: demoBooking.doctorName,
+                  Name: demoBooking.patientName,
+                  'Date & time': `${demoBooking.day} · ${demoBooking.timeSlot}`,
                   'Time zone': TIME_ZONE,
-                  Status: 'DEMO ONLY (Not persisted)',
-                  Payment: `None — Simulated ₹${demoBooking.fee}`,
+                  Status: 'Appointment not created',
+                  'Consultation fee': `₹${demoBooking.fee} (Not Charged)`,
                   Notifications: 'None sent',
                 }).map(([label, value]) => (
                   <div key={label}>
@@ -382,7 +356,7 @@ export default function DemoBookingPreview({ onClose }) {
                   onClick={resetDemo}
                   className={`inline-flex rounded-xl bg-brand-navy px-5 py-3 font-semibold text-white hover:bg-brand-navy-dark ${focusClass}`}
                 >
-                  Run Another Demo
+                  Start Again
                 </button>
                 <button
                   type="button"

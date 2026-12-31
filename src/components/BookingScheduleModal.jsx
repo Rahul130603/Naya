@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { FlaskConical, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import AppointmentScheduler from './AppointmentScheduler';
 import DemoBookingPreview from './DemoBookingPreview';
 import { isDemoBookingPreviewEnabled } from '../lib/demoPreview';
@@ -31,7 +31,7 @@ export default function BookingScheduleModal({ onClose, onBookingSuccess }) {
       <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-white px-4 py-2 sm:px-6 sm:py-3">
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-sm font-semibold text-brand-navy">
-            {previewAllowed && viewMode === 'demo' ? 'Client Demo Booking Preview' : 'Schedule your consultation'}
+            Schedule your consultation
           </span>
           {previewAllowed && (
             <div role="tablist" aria-label="Booking mode" className="inline-flex rounded-full border border-slate-200 bg-slate-100 p-0.5 text-xs font-bold">
@@ -55,8 +55,7 @@ export default function BookingScheduleModal({ onClose, onBookingSuccess }) {
                   viewMode === 'demo' ? 'bg-amber-400 text-amber-950 shadow-sm' : 'text-slate-600 hover:text-amber-800'
                 }`}
               >
-                <FlaskConical className="h-3 w-3" aria-hidden="true" />
-                Demo Preview
+                Preview
               </button>
             </div>
           )}

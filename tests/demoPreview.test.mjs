@@ -48,8 +48,8 @@ function stripComments(source) {
 test('DemoBookingPreview.jsx has zero network, DB, localStorage, payment, SMS, WhatsApp, or email calls', () => {
   const src = fs.readFileSync(path.join(process.cwd(), 'src/components/DemoBookingPreview.jsx'), 'utf8');
   const code = stripComments(src);
-  assert.match(code, /DEMO_BANNER_TEXT/);
-  assert.match(code, /Demo Only — Not Saved/);
+  assert.doesNotMatch(code, /DEMO_BANNER_TEXT/);
+  assert.match(code, /No appointment has been created and no payment has been charged\./);
   assert.match(code, /createDemoReference/);
   assert.doesNotMatch(code, /\bfetch\(/);
   assert.doesNotMatch(code, /localStorage/);
@@ -63,8 +63,8 @@ test('DemoBookingPreview.jsx has zero network, DB, localStorage, payment, SMS, W
 test('DemoDoctorBookingModal.jsx has zero network, DB, localStorage, payment, SMS, WhatsApp, or email calls', () => {
   const src = fs.readFileSync(path.join(process.cwd(), 'src/components/DemoDoctorBookingModal.jsx'), 'utf8');
   const code = stripComments(src);
-  assert.match(code, /DEMO_BANNER_TEXT/);
-  assert.match(code, /Demo Only — Not Saved/);
+  assert.doesNotMatch(code, /DEMO_BANNER_TEXT/);
+  assert.match(code, /No appointment has been created and no payment has been charged\./);
   assert.match(code, /createDemoReference/);
   assert.doesNotMatch(code, /\bfetch\(/);
   assert.doesNotMatch(code, /localStorage/);
@@ -85,16 +85,18 @@ test('Real BookingScheduleModal defaults to live verified booking and never fall
   assert.doesNotMatch(realSched, /DEFAULT_DEMO_SLOTS/);
 });
 
-test('DoctorDirectory.jsx uses blue "Book Online Consultation" button on demo preview cards while preserving demo disclosures and live isolation', () => {
+test('DoctorDirectory keeps neutral pre-launch copy and isolated preview booking', () => {
   const src = fs.readFileSync(path.join(process.cwd(), 'src/components/DoctorDirectory.jsx'), 'utf8');
   assert.doesNotMatch(src, /Try Demo Booking \(Preview\)/);
   assert.match(src, /isDemoBookingPreviewEnabled\(\) && !doc\.isServerBookable/);
   assert.doesNotMatch(src, /bg-amber-50 px-6 py-2\.5 text-xs font-bold text-amber-950/);
   const blueButtons = src.match(/bg-brand-navy px-6 py-2\.5 text-xs font-bold text-white shadow-sm transition hover:bg-brand-navy-dark/g) || [];
   assert.equal(blueButtons.length, 2);
-  assert.match(src, /Demo profile · Reviews not live/);
+  assert.match(src, /No patient reviews yet/);
+  assert.match(src, /Online Slots for Tomorrow/);
+  assert.doesNotMatch(src, /Demo profile|Demo slots|Demo Only|Fictional clinician|Demo Profile/);
   assert.match(src, /This clinician has not published a live schedule yet\./);
-  assert.match(src, /Demo Profile — Booking Unavailable/);
+  assert.match(src, /Booking Unavailable/);
   const matches = src.match(/<span>Book Online Consultation<\/span>/g) || [];
   assert.equal(matches.length, 2);
 });
