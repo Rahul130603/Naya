@@ -123,8 +123,19 @@ export default function DoctorDirectory({
     void hydratePublicDoctors();
     return subscribeRegistry(() => setRegistryVersion((value) => value + 1));
   }, []);
-  useEffect(() => subscribeSchedule(() => setScheduleVersion((value) => value + 1)), []);
-  void scheduleVersion;
+  useEffect(() => {
+    const refresh = () => setScheduleVersion((value) => value + 1);
+    const unsubscribe = subscribeSchedule(refresh);
+    window.addEventListener('focus', refresh);
+    window.addEventListener('nayacura:availability-published', refresh);
+    const timer = window.setInterval(refresh, 60_000);
+    return () => {
+      unsubscribe();
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener('nayacura:availability-published', refresh);
+      window.clearInterval(timer);
+    };
+  }, []);
 
   // Fetch verified, non-demo bookable doctors and their live server availability.
   useEffect(() => {
@@ -153,7 +164,7 @@ export default function DoctorDirectory({
       setServerAvailMap(nextMap);
     })();
     return () => { active = false; };
-  }, []);
+  }, [scheduleVersion, registryVersion]);
 
   const mappedServerDoctors = useMemo(() => (
     serverDoctors.map((doc) => {

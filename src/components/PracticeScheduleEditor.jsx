@@ -41,6 +41,8 @@ const clearExtendedSlots = (sched) => {
 export default function PracticeScheduleEditor({ onNotify, doctorName }) {
   const [schedule, setSchedule] = useState(() => clearExtendedSlots(loadSchedule(doctorName)));
   const scheduleRef = useRef(schedule);
+  const [publishing, setPublishing] = useState(false);
+  const [publishError, setPublishError] = useState('');
   scheduleRef.current = schedule;
   const [selectedDate, setSelectedDate] = useState(() => startOfDay(new Date()));
   const [monthCursor, setMonthCursor] = useState(() => {
@@ -67,7 +69,9 @@ export default function PracticeScheduleEditor({ onNotify, doctorName }) {
     scheduleRef.current = clean;
     setSchedule(clean);
     saveSchedule(clean, doctorName);
-    void pushSchedule(clean, doctorName);
+    void pushSchedule(clean, doctorName).then((published) => {
+      setPublishError(published ? '' : 'Changes are saved on this device. Publish your schedule to make slots visible to patients.');
+    });
   };
 
   const selectedKey = dateKey(selectedDate);
@@ -171,12 +175,23 @@ export default function PracticeScheduleEditor({ onNotify, doctorName }) {
   });
 
   const handlePublish = async () => {
+    if (publishing) return;
+    setPublishing(true);
+    setPublishError('');
     const clean = clearExtendedSlots(schedule);
     scheduleRef.current = clean;
     setSchedule(clean);
     saveSchedule(clean, doctorName);
-    await pushSchedule(clean, doctorName, { immediate: true });
-    onNotify?.('Schedule published');
+    try {
+      const published = await pushSchedule(clean, doctorName, { immediate: true });
+      if (published) {
+        onNotify?.('Schedule published');
+      } else {
+        setPublishError('Your schedule could not be published. Sign in again and retry. Your selected slots are still saved on this device.');
+      }
+    } finally {
+      setPublishing(false);
+    }
   };
 
   return (
@@ -396,16 +411,20 @@ export default function PracticeScheduleEditor({ onNotify, doctorName }) {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#EEF3FA] px-5 py-3">
+          {publishError && (
+            <p role="alert" className="w-full text-xs font-semibold text-amber-700">{publishError}</p>
+          )}
           <p className="flex items-center gap-1.5 text-[11px] font-medium text-[#526987]">
             <CalendarClock className="h-3.5 w-3.5 shrink-0 text-[#16A34A]" />
             Tap any slot to disable or enable it. Patients see active slots for {formatDateLabel(selectedDate)}.
           </p>
           <button
             type="button"
+            disabled={publishing}
             onClick={() => void handlePublish()}
-            className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#0B3B82] px-3.5 text-xs font-bold text-white transition hover:bg-[#082B5E]"
+            className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#0B3B82] px-3.5 text-xs font-bold text-white transition hover:bg-[#082B5E] disabled:cursor-wait disabled:opacity-60"
           >
-            <Check className="h-3.5 w-3.5" /> Save schedule
+            <Check className="h-3.5 w-3.5" /> {publishing ? 'Publishing…' : 'Save schedule'}
           </button>
         </div>
       </section>

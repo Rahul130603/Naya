@@ -524,6 +524,12 @@ doctorRegistryRouter.post(
       ? { ...matched, ...profileOverride, id: matched.id, email: matched.email }
       : matched;
     const passwordHash = existingUser?.passwordHash || await hashPassword(password);
+    const parsedLanguages = Array.isArray(matched.languages)
+      ? matched.languages.map((item) => String(item).trim()).filter(Boolean)
+      : String(matched.languages || 'English')
+          .split(',')
+          .map((item) => item.trim())
+          .filter(Boolean);
     const user = existingUser || await prisma.user.upsert({
       where: { email }, update: {},
       create: { email, name: String(matched.name), role: 'DOCTOR', passwordHash,
@@ -531,9 +537,9 @@ doctorRegistryRouter.post(
           slug: `registry-${String(matched.id).toLowerCase()}`,
           title: String(matched.specialty || 'Clinician'), gender: 'UNSPECIFIED',
           bio: '', approach: '', experienceYears: Math.max(0, parseInt(String(matched.experience || 0), 10) || 0),
-          languages: Array.isArray(matched.languages) ? matched.languages.join(', ') : String(matched.languages || 'English'),
+          languages: JSON.stringify(parsedLanguages.length ? parsedLanguages : ['English']),
           feePaise: Math.max(0, Math.round(Number(matched.videoFee || matched.fee || 599) * 100)),
-          city: String(matched.city || 'Chennai'), verified: true, status: 'VERIFIED',
+          city: String(matched.city || 'Chennai'), verified: true, status: 'VERIFIED', isDemo: false,
         } },
       }, include: { doctor: true },
     });

@@ -252,13 +252,15 @@ test('AppointmentScheduler.jsx restores original split-card design while using l
   assert.doesNotMatch(src, /'SMS', 'WHATSAPP'/);
 });
 
-test('DoctorDirectory.jsx loads verified bookable server doctors and keeps demo profiles disabled', () => {
+test('DoctorDirectory.jsx loads authoritative slots and refreshes after schedule publishing', () => {
   const src = fs.readFileSync(path.join(process.cwd(), 'src/components/DoctorDirectory.jsx'), 'utf8');
   assert.match(src, /fetchBookableDoctors/);
   assert.match(src, /fetchDoctorAvailability/);
   assert.match(src, /doc\.isServerBookable && availability\.hasPublishedSchedule && availability\.slots\.length > 0/);
   assert.match(src, /onBookAppointment\?\.\(doc, 'online'\)/);
-  assert.match(src, /Demo Profile — Booking Unavailable/);
+  assert.match(src, /Booking Unavailable/);
+  assert.match(src, /nayacura:availability-published/);
+  assert.match(src, /\[scheduleVersion, registryVersion\]/);
 });
 
 test('PatientDashboardPage.jsx shows loading and error retry states instead of false empty state', () => {

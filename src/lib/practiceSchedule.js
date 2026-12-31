@@ -414,7 +414,8 @@ export function pushSchedule(schedule, doctorName, options = {}) {
 
   const pending = pushTimers.get(doctorName);
   if (pending) {
-    clearTimeout(pending);
+    clearTimeout(pending.timer);
+    pending.resolve(false);
     pushTimers.delete(doctorName);
   }
 
@@ -441,6 +442,7 @@ export function pushSchedule(schedule, doctorName, options = {}) {
         headers,
         body: JSON.stringify({ doctorName, schedule }),
       });
+      if (!response.ok) return false;
 
       // Sync to authoritative DoctorAvailability for verified clinician sessions.
       const windows = practiceScheduleToAvailabilityWindows(schedule);
@@ -451,7 +453,9 @@ export function pushSchedule(schedule, doctorName, options = {}) {
         body: JSON.stringify({ windows }),
       }).catch(() => null);
 
-      return response.ok && (!syncRes || syncRes.ok || syncRes.status === 401 || syncRes.status === 403);
+      const published = Boolean(syncRes?.ok);
+      if (published) window.dispatchEvent(new CustomEvent('nayacura:availability-published'));
+      return published;
     } catch {
       return false;
     }
@@ -465,6 +469,6 @@ export function pushSchedule(schedule, doctorName, options = {}) {
       resolve(await sendNow());
     }, 350);
 
-    pushTimers.set(doctorName, timer);
+    pushTimers.set(doctorName, { timer, resolve });
   });
 }
