@@ -97,8 +97,8 @@ export default function Navbar({
 
   return (
     <header className="sticky top-0 z-50 w-full bg-white border-b border-slate-200/90 shadow-sm">
-      <div className="max-w-[1520px] mx-auto px-3 sm:px-4 2xl:px-6">
-        <div className="flex h-16 sm:h-20 items-center justify-between gap-2 2xl:gap-4">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex h-16 sm:h-20 items-center justify-between gap-3 2xl:gap-4">
           
           {/* 1. Logo */}
           <Link 
@@ -108,7 +108,7 @@ export default function Navbar({
             <img 
               src="/logo.png" 
               alt="nayacura" 
-              className="h-9 sm:h-10 xl:h-10 2xl:h-12 w-auto object-contain transition-transform group-hover:scale-105"
+              className="h-10 sm:h-11 xl:h-11 2xl:h-12 w-auto object-contain transition-transform group-hover:scale-105"
               onError={(e) => {
                 e.target.style.display = 'none';
                 e.target.nextSibling.style.display = 'flex';
@@ -121,7 +121,7 @@ export default function Navbar({
           </Link>
 
           {/* 2. Center Navigation Tabs (2-Line Stacked or Single-Line + Icon Design) */}
-          <nav aria-label="Main navigation" className="hidden xl:flex items-center gap-0.5 2xl:gap-1.5 flex-1 justify-center min-w-0">
+          <nav aria-label="Main navigation" className="hidden xl:flex items-center gap-1 2xl:gap-1.5 flex-1 justify-center min-w-0">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = location.pathname === item.path || 
@@ -253,7 +253,7 @@ export default function Navbar({
                     {(user.name || 'U').charAt(0)}
                   </div>
                   <div className="flex flex-col text-left min-w-0">
-                    <span className="text-[11px] 2xl:text-xs font-bold text-[#0B3B82] leading-none max-w-[100px] 2xl:max-w-[155px] truncate">{user.name || 'Account'}</span>
+                    <span className="text-[11px] 2xl:text-xs font-bold text-[#0B3B82] leading-none max-w-[135px] 2xl:max-w-[175px] truncate">{user.name || 'Account'}</span>
                     <span className="text-[9.5px] 2xl:text-[10px] text-emerald-700 font-semibold leading-none mt-0.5 whitespace-nowrap">
                       {user.role === 'doctor' ? 'Doctor Suite →' : user.role === 'admin' ? 'Admin Ops →' : 'Dashboard →'}
                     </span>
