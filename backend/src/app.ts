@@ -7,6 +7,7 @@ import { existsSync } from 'node:fs';
 import { env } from './config/env';
 import { csrfProtection } from './middleware/csrf';
 import { optionalAuth } from './middleware/auth';
+import { blockSensitiveFiles } from './middleware/sensitiveFiles';
 import { generalLimiter } from './middleware/rateLimit';
 import { errorHandler, notFoundHandler } from './utils/http';
 import { logger } from './utils/logger';
@@ -35,6 +36,7 @@ export function createApp() {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', env.TRUST_PROXY === '1' ? 1 : false);
+  app.use(blockSensitiveFiles);
 
   app.use(
     helmet({

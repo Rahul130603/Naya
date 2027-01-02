@@ -9,3 +9,8 @@ backend/uploads/
 backend/prisma/*.db*
 *.log
 .revert-backups/
+# Deployment credentials must never enter source control.
+*.pem
+*.key
+*.p12
+*.pfx
