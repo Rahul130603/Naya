@@ -106,8 +106,12 @@ export default function Navbar({
             className="flex items-center flex-shrink-0 group focus:outline-none"
           >
             <img 
-              src="/logo.png" 
+              src="/logo.webp" 
               alt="nayacura" 
+              width={480}
+              height={160}
+              fetchPriority="high"
+              decoding="sync"
               className="h-10 sm:h-11 xl:h-11 2xl:h-12 w-auto object-contain transition-transform group-hover:scale-105"
               onError={(e) => {
                 e.target.style.display = 'none';

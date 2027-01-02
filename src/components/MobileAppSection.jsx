@@ -179,9 +179,12 @@ export default function MobileAppSection() {
                     {/* Real Nayacura Mobile Website Preview (Exact 500:930 Aspect, Edge-to-Edge) */}
                     <div className="w-full aspect-[500/930] overflow-hidden bg-white">
                       <img
-                        src="/nayacura-mobile-preview.png"
+                        src="/nayacura-mobile-preview.webp"
                         alt="Nayacura mobile web app preview"
+                        width={640}
+                        height={1190}
                         loading="lazy"
+                        decoding="async"
                         className="w-full h-full block object-cover object-top"
                       />
                     </div>

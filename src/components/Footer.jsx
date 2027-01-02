@@ -5,12 +5,10 @@ import { CARE_GUIDES, CARE_SECTIONS, careGuidePath } from '../data/careGuides';
 
 const COMPANY_LINKS = [
   { label: 'About Our Mission', to: '/about' },
-  { label: 'Careers', to: '/about', hiring: true },
-  { label: 'Press & Research', to: '/about' },
   { label: 'Sexual Health Feed', to: '/health-feed' },
   { label: 'Ask a Doctor (Q&A)', to: '/ask-doctor' },
   { label: 'Confidential Contact', to: '/contact' },
-  { label: '256-Bit Data Privacy', to: '/privacy-standards' },
+  { label: 'Data Privacy & Security', to: '/privacy-standards' },
 ];
 
 const CARE_LINK_GROUPS = ['rehabilitation', 'psychiatry'].map(section => ({
@@ -62,8 +60,8 @@ const LINK_GROUPS = [
       { label: '100% Plain Box Delivery', to: '/privacy-standards', icon: Package, featured: true },
       { label: 'Anonymous Barcodes', to: '/privacy-standards', icon: Lock, featured: true },
       { label: 'Zero Patient Stigma', to: '/privacy-standards', icon: ShieldCheck, featured: true },
-      { label: 'HIPAA & ISO 27001', to: '/privacy-standards' },
-      { label: 'Terms & Medical Ethics', to: '/privacy-standards' },
+      { label: 'Privacy & Access Controls', to: '/privacy-standards' },
+      { label: 'Terms of Service (Draft)', to: '/legal/terms' },
     ],
   },
 ];
@@ -96,7 +94,7 @@ export default function Footer() {
         <div className="flex flex-wrap items-center justify-between gap-5 border-b border-slate-800 pb-6">
           <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
             <Link to="/" aria-label="Nayacura home" className="inline-flex shrink-0 items-center rounded-lg bg-white px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-400">
-              <img src="/logo.png" alt="Nayacura" className="h-8 w-auto object-contain" />
+              <img src="/logo.webp" alt="Nayacura" width={480} height={160} loading="lazy" decoding="async" className="h-8 w-auto object-contain" />
             </Link>
             <p className="text-sm text-slate-400">Care, information &amp; support</p>
           </div>
