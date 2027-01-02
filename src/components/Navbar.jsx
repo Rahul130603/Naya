@@ -97,18 +97,18 @@ export default function Navbar({
 
   return (
     <header className="sticky top-0 z-50 w-full bg-white border-b border-slate-200/90 shadow-sm">
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6">
-        <div className="flex h-16 sm:h-20 items-center justify-between gap-2 xl:gap-3">
+      <div className="max-w-[1520px] mx-auto px-3 sm:px-4 2xl:px-6">
+        <div className="flex h-16 sm:h-20 items-center justify-between gap-2 2xl:gap-4">
           
-          {/* 1. Logo (shifted right + slightly larger) */}
+          {/* 1. Logo */}
           <Link 
             to="/" 
-            className="flex items-center flex-shrink-0 group focus:outline-none sm:ml-2 xl:ml-3"
+            className="flex items-center flex-shrink-0 group focus:outline-none"
           >
             <img 
               src="/logo.png" 
               alt="nayacura" 
-              className="h-11 sm:h-14 w-auto object-contain transition-transform group-hover:scale-105"
+              className="h-9 sm:h-10 xl:h-10 2xl:h-12 w-auto object-contain transition-transform group-hover:scale-105"
               onError={(e) => {
                 e.target.style.display = 'none';
                 e.target.nextSibling.style.display = 'flex';
@@ -131,7 +131,7 @@ export default function Navbar({
                 <Link
                   key={item.path}
                   to={item.path}
-                  className={`relative flex items-center shrink-0 gap-1 2xl:gap-1.5 px-1.5 2xl:px-2 py-2.5 rounded-2xl transition-all duration-200 group ${
+                  className={`relative flex items-center shrink-0 gap-1 2xl:gap-1.5 px-1.5 2xl:px-2 py-2 rounded-2xl transition-all duration-200 group ${
                     isActive
                       ? 'bg-[#E8F8EE] text-[#15803D]'
                       : 'text-slate-800 hover:text-[#0B3B82] hover:bg-slate-50'
@@ -141,13 +141,13 @@ export default function Navbar({
                   <div className={`flex items-center justify-center flex-shrink-0 transition-colors ${
                     isActive ? 'text-[#16A34A]' : 'text-[#0B3B82] group-hover:text-[#16A34A]'
                   }`}>
-                    <Icon className="w-4 h-4 2xl:w-[18px] 2xl:h-[18px] stroke-[2.2]" />
+                    <Icon className="w-3.5 h-3.5 2xl:w-[18px] 2xl:h-[18px] stroke-[2.2]" />
                   </div>
 
                   {/* Label (2-line stacked or single-line) */}
                   <div className="flex flex-col text-left leading-tight">
                     <div className="flex items-center gap-1">
-                      <span className={`whitespace-nowrap text-[11px] 2xl:text-[12px] font-bold ${
+                      <span className={`whitespace-nowrap text-[10.5px] 2xl:text-[12px] font-bold ${
                         isActive ? 'text-[#15803D]' : 'text-slate-900 group-hover:text-[#0B3B82]'
                       }`}>
                         {item.line1}
@@ -159,7 +159,7 @@ export default function Navbar({
                       )}
                     </div>
                     {item.line2 && (
-                      <span className={`whitespace-nowrap text-[11px] 2xl:text-[12px] font-bold ${
+                      <span className={`whitespace-nowrap text-[10.5px] 2xl:text-[12px] font-bold ${
                         isActive ? 'text-[#15803D]' : 'text-slate-800 group-hover:text-[#0B3B82]'
                       }`}>
                         {item.line2}
@@ -177,7 +177,7 @@ export default function Navbar({
           </nav>
 
           {/* 3. Right Action Controls (Pill City Selector + Pill My Bookings + Navy Private Login) */}
-          <div className="hidden xl:flex items-center gap-2 2xl:gap-2.5 flex-shrink-0">
+          <div className="hidden xl:flex items-center gap-1.5 2xl:gap-2.5 flex-shrink-0">
             
             {/* City Selector Pill */}
             <div className="relative">
@@ -187,7 +187,7 @@ export default function Navbar({
                 aria-haspopup="listbox"
                 aria-label={`Select city, currently ${selectedCity}`}
                 onClick={() => setCityDropdownOpen(!cityDropdownOpen)}
-                className="flex items-center space-x-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-white px-3 2xl:px-3.5 py-2 text-xs font-semibold text-slate-800 hover:border-slate-300 hover:bg-slate-50 transition shadow-sm"
+                className="flex items-center space-x-1 whitespace-nowrap rounded-full border border-slate-200 bg-white px-2.5 2xl:px-3.5 py-1.5 2xl:py-2 text-[11px] 2xl:text-xs font-semibold text-slate-800 hover:border-slate-300 hover:bg-slate-50 transition shadow-sm"
               >
                 <MapPin className="h-3.5 w-3.5 text-[#0B3B82]" />
                 <span>{selectedCity}</span>
@@ -229,32 +229,32 @@ export default function Navbar({
             {/* Naya AI Direct Header Pill */}
             <Link
               to="/ai"
-              className="flex items-center space-x-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-600 hover:from-emerald-700 hover:to-teal-700 pl-2.5 pr-3 2xl:pl-3 2xl:pr-3.5 py-1.5 text-xs font-bold text-white shadow-md hover:shadow-emerald-500/30 transition-all hover:scale-102 group"
+              className="flex items-center space-x-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-600 hover:from-emerald-700 hover:to-teal-700 pl-2 pr-2.5 2xl:pl-3 2xl:pr-3.5 py-1.5 text-[11px] 2xl:text-xs font-bold text-white shadow-md hover:shadow-emerald-500/30 transition-all hover:scale-102 group"
               title="Open Naya AI Confidential Chat"
             >
-              <img src="/naya-ai-icon.png" alt="" aria-hidden="true" className="h-6 w-6 object-contain brightness-0 invert group-hover:scale-110 transition-transform" />
+              <img src="/naya-ai-icon.png" alt="" aria-hidden="true" className="h-5 w-5 2xl:h-6 2xl:w-6 object-contain brightness-0 invert group-hover:scale-110 transition-transform" />
               <span>AI Chat</span>
-              <span className="px-1.5 py-0.5 rounded-full bg-white/20 text-white text-[9px] font-black uppercase tracking-wider">
+              <span className="hidden 2xl:inline-block px-1.5 py-0.5 rounded-full bg-white/20 text-white text-[9px] font-black uppercase tracking-wider">
                 AI
               </span>
             </Link>
 
             {/* Private Login Button / User Session */}
             {user ? (
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1">
                 <Link 
                   to={user.role === 'doctor' ? '/doctor-dashboard' : user.role === 'admin' ? '/admin-dashboard' : '/patient-dashboard'} 
-                  title={`Open ${user.role || 'Patient'} Dashboard`}
-                  className="flex items-center space-x-2 bg-emerald-50 hover:bg-emerald-100/80 border border-emerald-200 rounded-full pl-1.5 pr-3 py-1 shadow-xs transition"
+                  title={`${user.name || 'Account'} — Open ${user.role || 'Patient'} Dashboard`}
+                  className="flex items-center space-x-1.5 2xl:space-x-2 bg-emerald-50 hover:bg-emerald-100/80 border border-emerald-200 rounded-full pl-1.5 pr-2.5 2xl:pr-3 py-1 shadow-xs transition"
                 >
-                  <div className={`w-6 h-6 rounded-full text-white flex items-center justify-center font-bold text-xs shadow-xs ${
+                  <div className={`w-6 h-6 shrink-0 rounded-full text-white flex items-center justify-center font-bold text-xs shadow-xs ${
                     user.role === 'doctor' ? 'bg-purple-600' : user.role === 'admin' ? 'bg-blue-600' : 'bg-[#16A34A]'
                   }`}>
                     {(user.name || 'U').charAt(0)}
                   </div>
-                  <div className="flex flex-col text-left">
-                    <span className="text-xs font-bold text-[#0B3B82] leading-none">{user.name || 'Account'}</span>
-                    <span className="text-[10px] text-emerald-700 font-semibold leading-none mt-0.5">
+                  <div className="flex flex-col text-left min-w-0">
+                    <span className="text-[11px] 2xl:text-xs font-bold text-[#0B3B82] leading-none max-w-[100px] 2xl:max-w-[155px] truncate">{user.name || 'Account'}</span>
+                    <span className="text-[9.5px] 2xl:text-[10px] text-emerald-700 font-semibold leading-none mt-0.5 whitespace-nowrap">
                       {user.role === 'doctor' ? 'Doctor Suite →' : user.role === 'admin' ? 'Admin Ops →' : 'Dashboard →'}
                     </span>
                   </div>
