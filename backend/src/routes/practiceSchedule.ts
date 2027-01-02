@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import { z } from 'zod/v3';
 import { prisma } from '../config/prisma';
-import { env } from '../config/env';
 import { asyncHandler, validate } from '../utils/http';
 import { requireAuth, requireRole } from '../middleware/auth';
+import { ForbiddenError } from '../utils/errors';
 
 /**
  * Practice schedules are shared across devices: the doctor saves here, and the
@@ -52,12 +52,14 @@ practiceScheduleRouter.get(
 
 practiceScheduleRouter.put(
   '/practice-schedule',
-  // Production requires a signed-in clinician; the local demo has no portal
-  // session, so development writes are accepted unauthenticated.
-  ...(env.isProduction ? [requireAuth, requireRole('DOCTOR', 'ADMIN')] : []),
+  requireAuth,
+  requireRole('DOCTOR', 'ADMIN'),
   validate(scheduleSchema),
   asyncHandler(async (req, res) => {
     const { doctorName, schedule } = req.body as z.infer<typeof scheduleSchema>;
+    if (req.user!.role === 'DOCTOR' && keyFor(doctorName) !== keyFor(req.user!.name)) {
+      throw new ForbiddenError('You can only update your own practice schedule.');
+    }
     const payload = JSON.stringify({
       ...schedule,
       doctorName,

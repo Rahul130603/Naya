@@ -14,7 +14,7 @@ import {
 import { audit } from '../utils/audit';
 import { asyncHandler, validate } from '../utils/http';
 import { createSession } from '../services/authService';
-import { ForbiddenError } from '../utils/errors';
+import { ConflictError, ForbiddenError } from '../utils/errors';
 
 const GENERIC_LOGIN_ERROR = 'Email or password is incorrect.';
 
@@ -320,14 +320,19 @@ doctorRegistryRouter.post(
     const payload = {
       ...input,
       email: normalizedEmail,
-      status: input.status || 'pending',
+      status: 'pending',
       submittedAt: input.submittedAt || new Date().toISOString(),
     };
-    await prisma.platformSetting.upsert({
-      where: { key: `${APP_PREFIX}${input.id}` },
-      create: { key: `${APP_PREFIX}${input.id}`, value: JSON.stringify(payload) },
-      update: { value: JSON.stringify(payload) },
-    });
+    try {
+      await prisma.platformSetting.create({
+        data: { key: `${APP_PREFIX}${input.id}`, value: JSON.stringify(payload) },
+      });
+    } catch (error) {
+      if ((error as { code?: string })?.code === 'P2002') {
+        throw new ConflictError('This application reference is already in use.');
+      }
+      throw error;
+    }
     res.status(201).json({ application: payload });
   }),
 );
@@ -584,10 +589,26 @@ doctorRegistryRouter.get(
 
 doctorRegistryRouter.post(
   '/doctor-registry/profile',
+  requireAuth,
+  requireRole('DOCTOR', 'ADMIN'),
   validate(doctorProfileUpdateSchema),
   asyncHandler(async (req, res) => {
     const input = req.body as z.infer<typeof doctorProfileUpdateSchema>;
-    const normalizedEmail = normalizeRegistryEmail(input.email || '');
+    const normalizedEmail = normalizeRegistryEmail(input.email || (req.user!.role === 'DOCTOR' ? req.user!.email : ''));
+    if (!normalizedEmail || (req.user!.role === 'DOCTOR' && normalizedEmail !== normalizeRegistryEmail(req.user!.email))) {
+      throw new ForbiddenError('You can only update your own clinician profile.');
+    }
+    const accountRows = await prisma.platformSetting.findMany({
+      where: { key: { startsWith: ACC_PREFIX } },
+    });
+    // An ID is metadata, never an alternative authorization key to the email.
+    if (input.id && accountRows.some(row => {
+      const account = parseJson<Record<string, unknown>>(row.value);
+      return account && String(account.id || '') === input.id
+        && normalizeRegistryEmail(String(account.email || '')) !== normalizedEmail;
+    })) {
+      throw new ForbiddenError('The clinician ID does not match this profile.');
+    }
     const key = profileLookupKey(normalizedEmail, input.name);
     const updatedAt = new Date().toISOString();
     const profilePayload = {
@@ -606,15 +627,11 @@ doctorRegistryRouter.post(
       });
     }
 
-    const accountRows = await prisma.platformSetting.findMany({
-      where: { key: { startsWith: ACC_PREFIX } },
-    });
     for (const row of accountRows) {
       const account = parseJson<Record<string, unknown>>(row.value);
       if (!account) continue;
       const matchesEmail = normalizedEmail && normalizeRegistryEmail(String(account.email || '')) === normalizedEmail;
-      const matchesId = input.id && String(account.id || '') === input.id;
-      if (matchesEmail || matchesId) {
+      if (matchesEmail) {
         const merged = {
           ...account,
           name: input.name,
@@ -659,24 +676,21 @@ doctorRegistryRouter.post(
       const item = parseJson<Record<string, unknown>>(row.value);
       if (!item) return false;
       const sameEmail = normalizeRegistryEmail(String(item.email || '')) === normalizedEmail;
-      const sameId = input.id && String(item.id || '') === input.id;
-      return sameEmail || Boolean(sameId);
+      return sameEmail && (!input.id || String(item.id || '') === input.id);
     });
 
     if (matchedRow) {
       const existing = parseJson<Record<string, unknown>>(matchedRow.value) || {};
       const coreAccount = await prisma.user.findUnique({ where: { email: normalizedEmail } });
-      if (coreAccount || isPasswordHash(existing.passwordHash) || existing.password) {
-        const valid = coreAccount
-          ? !coreAccount.deletedAt && coreAccount.role === 'DOCTOR' && await verifyPasswordConstantTime(String(input.currentPassword || ''), coreAccount.passwordHash)
-          : (await verifyRegistrySecret(String(input.currentPassword || ''), existing)).valid;
-        if (!valid) {
-          res.status(400).json({
-            code: 'INVALID_CURRENT_PASSWORD',
-            message: 'Current password is incorrect.',
-          });
-          return;
-        }
+      const valid = coreAccount
+        ? !coreAccount.deletedAt && coreAccount.role === 'DOCTOR' && await verifyPasswordConstantTime(String(input.currentPassword || ''), coreAccount.passwordHash)
+        : (await verifyRegistrySecret(String(input.currentPassword || ''), existing)).valid;
+      if (!valid) {
+        res.status(400).json({
+          code: 'INVALID_CURRENT_PASSWORD',
+          message: 'Current password is incorrect.',
+        });
+        return;
       }
       const { password: _legacyPassword, ...rest } = existing;
       const passwordHash = await hashPassword(input.newPassword);
@@ -694,6 +708,9 @@ doctorRegistryRouter.post(
         await prisma.$transaction(async tx => {
           await tx.platformSetting.update(update);
           await tx.user.update({ where: { id: coreAccount.id }, data: { passwordHash } });
+          const now = new Date();
+          await tx.session.updateMany({ where: { userId: coreAccount.id, revokedAt: null }, data: { revokedAt: now } });
+          await tx.passwordResetToken.updateMany({ where: { userId: coreAccount.id, usedAt: null }, data: { usedAt: now } });
         });
       } else {
         await prisma.platformSetting.update(update);
@@ -702,26 +719,10 @@ doctorRegistryRouter.post(
       return;
     }
 
-    const accountId = input.id || `NC-DOC-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
-    const createdAccount = {
-      id: accountId,
-      name: input.name || 'Clinician',
-      email: normalizedEmail,
-      passwordHash: await hashPassword(input.newPassword),
-      regNo: input.regNo || 'NMC-VERIFIED',
-      council: input.council || 'Medical Council',
-      specialty: input.specialty || 'Clinical Sexologist',
-      city: input.city || 'Chennai',
-      clinicName: input.clinicName || 'Nayacura Partner Clinic',
-      role: 'doctor',
-      passwordUpdatedAt: new Date().toISOString(),
-    };
-    await prisma.platformSetting.upsert({
-      where: { key: `${ACC_PREFIX}${accountId}` },
-      create: { key: `${ACC_PREFIX}${accountId}`, value: JSON.stringify(createdAccount) },
-      update: { value: JSON.stringify(createdAccount) },
+    res.status(400).json({
+      code: 'INVALID_CURRENT_PASSWORD',
+      message: 'Current password is incorrect.',
     });
-    res.json({ ok: true, id: accountId, message: 'Password updated successfully.' });
   }),
 );
 

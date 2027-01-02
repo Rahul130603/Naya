@@ -75,12 +75,14 @@ vi.mock('../src/config/prisma', () => {
       }),
     },
     session: {
+      updateMany: vi.fn(async () => ({ count: 1 })),
       create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => ({ id: 'registry-session', ...data })),
       findUnique: vi.fn(async ({ where }: { where: { tokenHash: string } }) => {
         return sessionStore.get(where.tokenHash) ?? null;
       }),
     },
     passwordResetToken: {
+      updateMany: vi.fn(async () => ({ count: 1 })),
       create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
         resetTokens.push(data);
         return data;
@@ -435,4 +437,22 @@ describe('Auth enumeration and timing-attack protections', () => {
     const updatedApp = JSON.parse(platformSettingStore.get('doctor-registry:app:DOC-REQ-GUARD1')!);
     expect(updatedApp.status).toBe('rejected');
   });
+
+  it.each(['expired', 'revoked', 'deleted-user', 'pending-doctor', 'suspended-doctor'])(
+    'rejects a %s session before protected registry routes', async condition => {
+      const app = buildAuthApp();
+      const isDoctor = condition.endsWith('doctor');
+      const token = `invalid-${condition}`;
+      const cookie = registerSession(token, isDoctor ? 'DOCTOR' : 'ADMIN');
+      const session = sessionStore.get(hashToken(token))!;
+      if (condition === 'expired') session.expiresAt = new Date(Date.now() - 1000);
+      if (condition === 'revoked') session.revokedAt = new Date();
+      if (condition === 'deleted-user') session.user.deletedAt = new Date();
+      if (condition === 'pending-doctor') session.user.doctor = { verified: false, status: 'PENDING' };
+      if (condition === 'suspended-doctor') session.user.doctor = { verified: true, status: 'SUSPENDED' };
+      await request(app).get('/api/doctor-registry/applications').set('Cookie', cookie).expect(401);
+      const me = await request(app).get('/api/auth/me').set('Cookie', cookie).expect(200);
+      expect(me.body.user).toBeNull();
+    },
+  );
 });
