@@ -20,6 +20,7 @@ import AnimatedCounter from './ui/AnimatedCounter';
 import MagneticButton from './ui/MagneticButton';
 import Magnet from './ui/Magnet';
 import { SPECIALTIES, SYMPTOMS_LIST, DOCTORS } from '../data/healthcareData';
+import { rankHeroSearch } from '../lib/heroSearch';
 
 const HERO_HEADLINES = [
   {
@@ -38,7 +39,7 @@ const HERO_HEADLINES = [
     first: <>Judgment-Free <span className="text-brand-navy">Intimate Care</span></>,
     second: <>For Your Body and <span className="text-brand-green">Your Pace</span></>,
     banner: '/hero-care-banner.webp',
-    positionClass: 'object-[86%_45%] sm:object-[center_52%]',
+    positionClass: 'object-[86%_45%] sm:object-[center_48%] sm:translate-x-[7%] lg:translate-x-[9%]',
   },
 ];
 const HEADLINE_INTERVAL_MS = 5000;
@@ -61,14 +62,15 @@ export default function HeroSection({
     if (!isFocused) return undefined;
     const handleEscape = (event) => {
       if (event.key === 'Escape') {
+        event.preventDefault();
         setIsFocused(false);
         if (document.activeElement instanceof HTMLElement && document.activeElement.tagName === 'INPUT') {
           document.activeElement.blur();
         }
       }
     };
-    window.addEventListener('keydown', handleEscape);
-    return () => window.removeEventListener('keydown', handleEscape);
+    window.addEventListener('keydown', handleEscape, true);
+    return () => window.removeEventListener('keydown', handleEscape, true);
   }, [isFocused]);
 
   // Defer secondary banner downloads until after first paint so slide 0 loads instantly.
@@ -87,22 +89,17 @@ export default function HeroSection({
     return () => window.clearInterval(timer);
   }, []);
 
-  // Filter recommendations based on search input
-  const filteredSpecialties = SPECIALTIES.filter(s => 
-    s.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-    s.desc.toLowerCase().includes(searchQuery.toLowerCase())
-  );
-
-  const filteredDoctors = DOCTORS.filter(d =>
-    d.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    d.specialty.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    d.area.toLowerCase().includes(searchQuery.toLowerCase())
-  );
-
-  const filteredSymptoms = SYMPTOMS_LIST.filter(sym =>
-    sym.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    sym.specialty.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  // Filter and rank recommendations with word-boundary aware scoring
+  const {
+    filteredSymptoms,
+    filteredSpecialties,
+    filteredDoctors,
+    bestMatch,
+  } = rankHeroSearch(searchQuery, {
+    symptoms: SYMPTOMS_LIST,
+    specialties: SPECIALTIES,
+    doctors: DOCTORS,
+  });
 
   const hasSearchMatches =
     filteredSymptoms.length > 0 ||
@@ -111,19 +108,9 @@ export default function HeroSection({
 
   const handleSearchSubmit = () => {
     if (searchQuery.trim()) {
-      if (filteredSpecialties.length > 0) {
+      if (bestMatch?.specialty) {
         setIsFocused(false);
-        onSelectSpecialty(filteredSpecialties[0].name);
-        return;
-      }
-      if (filteredSymptoms.length > 0) {
-        setIsFocused(false);
-        onSelectSpecialty(filteredSymptoms[0].specialty);
-        return;
-      }
-      if (filteredDoctors.length > 0) {
-        setIsFocused(false);
-        onSelectSpecialty(filteredDoctors[0].specialty);
+        onSelectSpecialty(bestMatch.specialty);
         return;
       }
       // Keep the no-results panel open instead of navigating to an unfiltered directory.
@@ -162,7 +149,8 @@ export default function HeroSection({
             );
           })}
           <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent via-78% to-white" />
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_74%_48%_at_50%_44%,rgba(255,255,255,0.52)_0%,rgba(255,255,255,0.16)_60%,transparent_100%)] sm:bg-[radial-gradient(ellipse_36%_56%_at_50%_46%,rgba(255,255,255,0.50)_0%,rgba(255,255,255,0.14)_58%,transparent_100%)]" />
+          <div className="hidden sm:block absolute inset-y-0 left-0 w-[16%] bg-gradient-to-r from-white via-white/90 to-transparent" />
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_74%_48%_at_50%_44%,rgba(255,255,255,0.68)_0%,rgba(255,255,255,0.28)_60%,transparent_100%)] sm:bg-[radial-gradient(ellipse_46%_60%_at_50%_46%,rgba(255,255,255,0.62)_0%,rgba(255,255,255,0.18)_60%,transparent_100%)]" />
         </div>
 
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
