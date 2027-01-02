@@ -43,24 +43,14 @@ body {
   overflow-x: hidden;
 }
 
-/* Match the compact desktop layout across routes while keeping touch layouts full size and full-screen workspaces (AI, Consultations) at true 1:1 scale. */
+/* Keep all desktop routes at true 1:1 (100%) scale across laptops and monitors. */
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
-  body:not(.fullscreen-app):not(:has(#ai-workspace)) {
-    --desktop-scale: 0.8;
-    zoom: var(--desktop-scale);
-  }
-
-  body.fullscreen-app,
-  body:has(#ai-workspace) {
-    zoom: 1 !important;
-  }
-
   body .site-nav__about {
     display: block;
   }
 
   body .page-hero {
-    min-height: 125svh;
+    min-height: 100svh;
   }
 }
 

@@ -13,8 +13,7 @@
 
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
   .booking-schedule-dialog {
-    /* Compensate viewport units for the document's 80% desktop zoom. */
-    max-height: 112.5dvh;
+    max-height: 90dvh;
   }
 }
 
@@ -35,14 +34,6 @@
   img, video { max-width: 100%; }
   button, a, input, select, textarea { touch-action: manipulation; }
   :focus-visible { outline: 2px solid #0B3B82; outline-offset: 3px; }
-
-  /* Match the compact 80% desktop view (20% zoom out) across all routes and views.
-     Apply once to the document so every route, modal, and workspace shares the scale. */
-  @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
-    html {
-      zoom: 0.8;
-    }
-  }
 }
 
 /* Mobile layout: full-size text inputs avoid focus zoom on iOS. */
@@ -77,7 +68,7 @@
   footer a { display: inline-flex; align-items: center; min-height: 44px; }
 }
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
-  .app-modal { max-height: 112.5dvh; }
+  .app-modal { max-height: 90dvh; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
@@ -222,17 +213,8 @@ html.ai-chat-page-active body {
   transform: none !important;
 }
 
-/* Dashboards render inside the global 80% desktop zoom, so viewport units need
-   the inverse scale to reach the real screen edge and keep the profile footer
-   pinned to the bottom of the sidebar. */
 .app-sidebar {
   height: 100dvh;
-}
-
-@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
-  .app-sidebar {
-    height: 125dvh;
-  }
 }
 
 /* Hero headline reel progress (matches the 5s rotation in HeroSection). */

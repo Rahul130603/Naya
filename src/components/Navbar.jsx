@@ -131,7 +131,7 @@ export default function Navbar({
                 <Link
                   key={item.path}
                   to={item.path}
-                  className={`relative flex items-center shrink-0 gap-1.5 2xl:gap-2 px-2 2xl:px-2.5 py-2.5 rounded-2xl transition-all duration-200 group ${
+                  className={`relative flex items-center shrink-0 gap-1 2xl:gap-1.5 px-1.5 2xl:px-2 py-2.5 rounded-2xl transition-all duration-200 group ${
                     isActive
                       ? 'bg-[#E8F8EE] text-[#15803D]'
                       : 'text-slate-800 hover:text-[#0B3B82] hover:bg-slate-50'
@@ -141,13 +141,13 @@ export default function Navbar({
                   <div className={`flex items-center justify-center flex-shrink-0 transition-colors ${
                     isActive ? 'text-[#16A34A]' : 'text-[#0B3B82] group-hover:text-[#16A34A]'
                   }`}>
-                    <Icon className="w-[18px] h-[18px] 2xl:w-5 2xl:h-5 stroke-[2.2]" />
+                    <Icon className="w-4 h-4 2xl:w-[18px] 2xl:h-[18px] stroke-[2.2]" />
                   </div>
 
                   {/* Label (2-line stacked or single-line) */}
                   <div className="flex flex-col text-left leading-tight">
                     <div className="flex items-center gap-1">
-                      <span className={`whitespace-nowrap text-[12px] font-bold ${
+                      <span className={`whitespace-nowrap text-[11px] 2xl:text-[12px] font-bold ${
                         isActive ? 'text-[#15803D]' : 'text-slate-900 group-hover:text-[#0B3B82]'
                       }`}>
                         {item.line1}
@@ -159,7 +159,7 @@ export default function Navbar({
                       )}
                     </div>
                     {item.line2 && (
-                      <span className={`whitespace-nowrap text-[12px] font-bold ${
+                      <span className={`whitespace-nowrap text-[11px] 2xl:text-[12px] font-bold ${
                         isActive ? 'text-[#15803D]' : 'text-slate-800 group-hover:text-[#0B3B82]'
                       }`}>
                         {item.line2}
